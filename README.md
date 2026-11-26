@@ -647,3 +647,8 @@ See [CONTRIBUTING.md](https://github.com/anguoyang/inferdoctor/blob/main/CONTRIB
 ## License
 
 Licensed under the Apache License 2.0. See [LICENSE](https://github.com/anguoyang/inferdoctor/blob/main/LICENSE).
+
+## Related projects
+
+- [rk-edge-doctor](https://github.com/anguoyang/rk-edge-doctor) — the board/hardware-layer sibling: diagnostics for Rockchip boards, models and RTSP streams
+- [rk-bench](https://github.com/anguoyang/rk-bench) — measured model leaderboards for RK3588 and QCS6490 edge NPUs
