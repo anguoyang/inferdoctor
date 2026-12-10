@@ -1,0 +1,12 @@
+{
+  "healthy": {
+    "answer_fact_coverage": "1/1",
+    "required_source_in_retrieval_pool": true,
+    "final_answer": "The blue widget can be returned within 30 days of delivery."
+  },
+  "degraded_retrieval_missing_source": {
+    "answer_fact_coverage": "0/1",
+    "required_source_in_retrieval_pool": false,
+    "final_answer": "Standard shipping for the blue widget takes 5 business days."
+  }
+}

@@ -1,0 +1,43 @@
+RAG Failure Diagnosis
+=====================
+status: PASS
+case_id: returns-window-001
+trace_id: trace-healthy
+
+Evidence Sufficiency: PARTIAL
+Useful observations are established, but one controlled probe or review is required for a stronger causal conclusion.
+Known:
+- Retrieval candidates were observed.
+- At least one required source was present in retrieval candidates.
+- Selected context chunk IDs were observed.
+- Final context content was observed.
+- Final context contained all deterministic required facts.
+- Prompt metadata reports that a grounding instruction was present.
+- Raw generation output was observed.
+- Final answer content was observed.
+- Final answer passed the available deterministic Case criteria.
+Unknown:
+- Human-review criteria remain unresolved after deterministic checks.
+
+Attribution:
+First broken layer: not established
+- conversation: UNKNOWN
+- retrieval: UNKNOWN
+- ranking: UNKNOWN
+- context_selection: UNKNOWN
+- context: UNKNOWN
+- prompt: UNKNOWN
+- generation: UNKNOWN
+- postprocessing: UNKNOWN
+
+Minimal Next Probe:
+Type: HUMAN_REVIEW
+Target layer: evaluation
+Action: Complete the smallest outstanding human review for this Case.
+Why: The remaining human criterion can still change the answer-quality conclusion.
+Expected disambiguation:
+- review_passes: No additional answer symptom is established.
+- review_fails: The reviewed symptom may require causal isolation.
+
+- PASS no_clear_failure: No deterministic failure was identified from the available evidence.
+  Next: Add more trace fields or run Gold Context Probe if the answer is still unacceptable.

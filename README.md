@@ -616,6 +616,10 @@ Its sibling RK Edge Doctor diagnoses Rockchip edge boards at the hardware/board 
 - [Model fit advisor](https://github.com/anguoyang/inferdoctor/blob/main/docs/model_fit.md)
 - [PyPI release workflow](https://github.com/anguoyang/inferdoctor/blob/main/docs/pypi_release.md)
 
+## Evaluation requests
+
+Stuck on a conversion that fails somewhere in the middle, and need the failing layer pinned down on your own model? Evaluation requests: https://forwarddeployedge.com/solutions/evaluation/ (handled by MicroMotion Labs, https://github.com/micromotion-labs)
+
 ## Development
 
 ```bash

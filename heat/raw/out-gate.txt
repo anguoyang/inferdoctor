@@ -1,0 +1,16 @@
+InferDoctor RAG Quality Gate
+============================================================================
+Cases:                 1
+Improved:              0
+Unchanged:             0
+Regressed:             1
+Inconclusive:          0
+
+QUALITY GATE: BLOCKED
+At least one established quality regression blocks this change.
+
+Regressions
+----------------------------------------------------------------------------
+returns-window-001
+  First broken layer: retrieval
+  Evidence sufficiency: SUFFICIENT

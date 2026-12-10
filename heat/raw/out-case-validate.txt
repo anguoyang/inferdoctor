@@ -1,0 +1,4 @@
+RAG Case Validation
+===================
+status: PASS
+case_count: 1

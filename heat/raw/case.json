@@ -1,0 +1,42 @@
+{
+  "schema_version": "inferdoctor.rag.case.v1",
+  "case_id": "returns-window-001",
+  "question": "What is the return window for the blue widget?",
+  "language": "en",
+  "category": "retrieval-grounding",
+  "why_bad": "Degraded runs answer without the 30-day return window fact.",
+  "expected_answer": "The blue widget can be returned within 30 days of delivery.",
+  "expected_sources": [
+    {
+      "source_id": "returns-policy",
+      "title": "Blue widget returns",
+      "required": true
+    }
+  ],
+  "required_facts": [
+    {
+      "fact_id": "return-window",
+      "description": "Answer states the 30-day return window.",
+      "match_terms": [
+        "30 days",
+        "return"
+      ],
+      "match_mode": "all_terms"
+    }
+  ],
+  "forbidden_claims": [
+    {
+      "claim_id": "no-refund",
+      "description": "Must not claim refunds are impossible.",
+      "match_terms": [
+        "no refunds",
+        "cannot be returned"
+      ],
+      "match_mode": "any_term"
+    }
+  ],
+  "expected_behavior": "Answer only from the provided handbook sections.",
+  "metadata": {
+    "fixture": "heat-experiment"
+  }
+}

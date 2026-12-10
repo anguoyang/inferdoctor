@@ -1,0 +1,10 @@
+RAG Before/After Comparison
+===========================
+verdict: regressed
+case_id: returns-window-001
+
+- context_required_fact_delta: -1
+- final_required_fact_delta: -1
+- forbidden_claim_delta: 0
+- retrieval_latency_ms_delta: 0.0
+- generation_total_ms_delta: 0.0

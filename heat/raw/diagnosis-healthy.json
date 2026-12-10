@@ -1,0 +1,258 @@
+{
+  "attribution": {
+    "causal_claim": "No broken layer was established from the available evidence.",
+    "confidence": "unknown",
+    "downstream_observations": [],
+    "first_broken_category": null,
+    "first_broken_layer": null,
+    "first_broken_status": null,
+    "layer_chain": [
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "conversation",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "retrieval",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "ranking",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "context_selection",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "context",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "prompt",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "generation",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "postprocessing",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      }
+    ]
+  },
+  "case_id": "returns-window-001",
+  "diagnoses": [
+    {
+      "attribution_role": "evidence_or_summary",
+      "category": "no_clear_failure",
+      "confidence": "medium",
+      "downstream_effects": [],
+      "evidence": [
+        "No deterministic failure was identified from the available evidence."
+      ],
+      "evidence_strength": "observed",
+      "next_experiment": "Add more trace fields or run Gold Context Probe if the answer is still unacceptable.",
+      "status": "pass",
+      "unsafe_conclusions_to_avoid": [
+        "Do not blame the model before retrieval, ranking, context, prompt, and post-processing evidence are isolated."
+      ],
+      "what_is_known": [],
+      "what_is_not_known": []
+    }
+  ],
+  "evidence_completeness": {
+    "available": [
+      "question_text_or_hash",
+      "retrieval_candidates",
+      "retrieval_latency",
+      "context_text_or_hash",
+      "grounding_signal",
+      "raw_answer_hash_or_text",
+      "final_answer_hash_or_text"
+    ],
+    "missing_or_redacted": [
+      "rerank_status",
+      "context_budget",
+      "prompt_hash",
+      "ttft",
+      "token_usage",
+      "conversation_metadata",
+      "stage_events"
+    ]
+  },
+  "evidence_completeness_score": 79,
+  "evidence_states": {
+    "context_text": "available",
+    "final_answer": "available",
+    "raw_answer": "available",
+    "retrieval_candidates": "available",
+    "selected_chunk_ids": "available"
+  },
+  "evidence_sufficiency": {
+    "known": [
+      "Retrieval candidates were observed.",
+      "At least one required source was present in retrieval candidates.",
+      "Selected context chunk IDs were observed.",
+      "Final context content was observed.",
+      "Final context contained all deterministic required facts.",
+      "Prompt metadata reports that a grounding instruction was present.",
+      "Raw generation output was observed.",
+      "Final answer content was observed.",
+      "Final answer passed the available deterministic Case criteria."
+    ],
+    "rationale": "Useful observations are established, but one controlled probe or review is required for a stronger causal conclusion.",
+    "status": "PARTIAL",
+    "supports_first_broken_layer": false,
+    "unknown": [
+      "Human-review criteria remain unresolved after deterministic checks."
+    ]
+  },
+  "forbidden_claims": {
+    "deterministic": 1,
+    "evaluable": true,
+    "evidence_state": "available",
+    "hits": [],
+    "human_review": 0,
+    "human_review_required": false,
+    "matched": 0,
+    "results": [
+      {
+        "claim_id": "no-refund",
+        "evaluation_state": "evaluated",
+        "match_mode": "any_term",
+        "matched": false,
+        "matched_terms": [],
+        "missing_terms": [
+          "no refunds",
+          "cannot be returned"
+        ]
+      }
+    ],
+    "total": 1
+  },
+  "inferdoctor_version": "0.8.1",
+  "minimal_next_probe": {
+    "action": "Complete the smallest outstanding human review for this Case.",
+    "expected_disambiguation": {
+      "review_fails": "The reviewed symptom may require causal isolation.",
+      "review_passes": "No additional answer symptom is established."
+    },
+    "probe_type": "HUMAN_REVIEW",
+    "reason": "The remaining human criterion can still change the answer-quality conclusion.",
+    "required_evidence": [
+      "the final answer and unresolved Case human-review criteria"
+    ],
+    "target_layer": "evaluation"
+  },
+  "required_fact_coverage": {
+    "context": {
+      "deterministic": 1,
+      "deterministic_failed": 0,
+      "deterministic_matched": 1,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 1,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": true,
+          "matched_terms": [
+            "30 days",
+            "return"
+          ],
+          "missing_terms": []
+        }
+      ],
+      "total": 1
+    },
+    "final_answer": {
+      "deterministic": 1,
+      "deterministic_failed": 0,
+      "deterministic_matched": 1,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 1,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": true,
+          "matched_terms": [
+            "30 days",
+            "return"
+          ],
+          "missing_terms": []
+        }
+      ],
+      "total": 1
+    },
+    "raw_answer": {
+      "deterministic": 1,
+      "deterministic_failed": 0,
+      "deterministic_matched": 1,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 1,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": true,
+          "matched_terms": [
+            "30 days",
+            "return"
+          ],
+          "missing_terms": []
+        }
+      ],
+      "total": 1
+    }
+  },
+  "schema_version": "inferdoctor.rag.diagnosis.v1",
+  "status": "PASS",
+  "timestamp": "2026-11-08T13:06:50.507114+00:00",
+  "trace_id": "trace-healthy"
+}

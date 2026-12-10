@@ -1,0 +1,25 @@
+RAG Failure Diagnosis
+=====================
+status: FAIL
+case_id: returns-window-001
+trace_id: trace-degraded-retrieval-missing-source
+
+Evidence Sufficiency: SUFFICIENT
+Observed evidence supports retrieval as the First Broken Layer at high confidence.
+Known:
+- The expected source was absent from the captured retrieval candidates.
+- Required source not retrieved: returns-policy
+
+Attribution:
+First broken layer: retrieval
+- conversation: UNKNOWN
+- retrieval: FAIL  <-- FIRST BROKEN
+- ranking: UNKNOWN
+- context_selection: UNKNOWN
+- context: UNKNOWN
+- prompt: UNKNOWN
+- generation: UNKNOWN
+- postprocessing: UNKNOWN
+
+- FAIL retrieval_failure: Required source not retrieved: returns-policy
+  Next: Probe retrieval with the expected source terms and inspect indexing or source availability.

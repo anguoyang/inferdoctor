@@ -1,0 +1,240 @@
+{
+  "attribution": {
+    "causal_claim": "This is the earliest supported broken layer in pipeline order. Later findings are downstream observations; causation is not assumed unless separately proven.",
+    "confidence": "high",
+    "downstream_observations": [],
+    "first_broken_category": "retrieval_failure",
+    "first_broken_layer": "retrieval",
+    "first_broken_status": "fail",
+    "layer_chain": [
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "conversation",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": "retrieval_failure",
+        "confidence": "high",
+        "evidence": "Required source not retrieved: returns-policy",
+        "layer": "retrieval",
+        "role": "FIRST_BROKEN",
+        "status": "FAIL"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "ranking",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "context_selection",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "context",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "prompt",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "generation",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      },
+      {
+        "category": null,
+        "confidence": "unknown",
+        "evidence": "No supported conclusion for this layer from the available evidence.",
+        "layer": "postprocessing",
+        "role": "NOT_ATTRIBUTED",
+        "status": "UNKNOWN"
+      }
+    ]
+  },
+  "case_id": "returns-window-001",
+  "diagnoses": [
+    {
+      "attribution_role": "first_broken_layer",
+      "category": "retrieval_failure",
+      "confidence": "high",
+      "downstream_effects": [],
+      "evidence": [
+        "Required source not retrieved: returns-policy"
+      ],
+      "evidence_strength": "observed",
+      "next_experiment": "Probe retrieval with the expected source terms and inspect indexing or source availability.",
+      "status": "fail",
+      "unsafe_conclusions_to_avoid": [
+        "Do not blame the model before retrieval, ranking, context, prompt, and post-processing evidence are isolated."
+      ],
+      "what_is_known": [
+        "The expected source was absent from the captured retrieval candidates."
+      ],
+      "what_is_not_known": []
+    }
+  ],
+  "evidence_completeness": {
+    "available": [
+      "question_text_or_hash",
+      "retrieval_candidates",
+      "retrieval_latency",
+      "context_text_or_hash",
+      "grounding_signal",
+      "raw_answer_hash_or_text",
+      "final_answer_hash_or_text"
+    ],
+    "missing_or_redacted": [
+      "rerank_status",
+      "context_budget",
+      "prompt_hash",
+      "ttft",
+      "token_usage",
+      "conversation_metadata",
+      "stage_events"
+    ]
+  },
+  "evidence_completeness_score": 79,
+  "evidence_states": {
+    "context_text": "available",
+    "final_answer": "available",
+    "raw_answer": "available",
+    "retrieval_candidates": "available",
+    "selected_chunk_ids": "available"
+  },
+  "evidence_sufficiency": {
+    "known": [
+      "The expected source was absent from the captured retrieval candidates.",
+      "Required source not retrieved: returns-policy"
+    ],
+    "rationale": "Observed evidence supports retrieval as the First Broken Layer at high confidence.",
+    "status": "SUFFICIENT",
+    "supports_first_broken_layer": true,
+    "unknown": []
+  },
+  "forbidden_claims": {
+    "deterministic": 1,
+    "evaluable": true,
+    "evidence_state": "available",
+    "hits": [],
+    "human_review": 0,
+    "human_review_required": false,
+    "matched": 0,
+    "results": [
+      {
+        "claim_id": "no-refund",
+        "evaluation_state": "evaluated",
+        "match_mode": "any_term",
+        "matched": false,
+        "matched_terms": [],
+        "missing_terms": [
+          "no refunds",
+          "cannot be returned"
+        ]
+      }
+    ],
+    "total": 1
+  },
+  "inferdoctor_version": "0.8.1",
+  "minimal_next_probe": null,
+  "required_fact_coverage": {
+    "context": {
+      "deterministic": 1,
+      "deterministic_failed": 1,
+      "deterministic_matched": 0,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 0,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": false,
+          "matched_terms": [
+            "return"
+          ],
+          "missing_terms": [
+            "30 days"
+          ]
+        }
+      ],
+      "total": 1
+    },
+    "final_answer": {
+      "deterministic": 1,
+      "deterministic_failed": 1,
+      "deterministic_matched": 0,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 0,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": false,
+          "matched_terms": [],
+          "missing_terms": [
+            "30 days",
+            "return"
+          ]
+        }
+      ],
+      "total": 1
+    },
+    "raw_answer": {
+      "deterministic": 1,
+      "deterministic_failed": 1,
+      "deterministic_matched": 0,
+      "evaluable": true,
+      "evidence_state": "available",
+      "human_review": 0,
+      "human_review_required": false,
+      "matched": 0,
+      "results": [
+        {
+          "evaluation_state": "evaluated",
+          "fact_id": "return-window",
+          "match_mode": "all_terms",
+          "matched": false,
+          "matched_terms": [],
+          "missing_terms": [
+            "30 days",
+            "return"
+          ]
+        }
+      ],
+      "total": 1
+    }
+  },
+  "schema_version": "inferdoctor.rag.diagnosis.v1",
+  "status": "FAIL",
+  "timestamp": "2026-11-08T13:06:51.026091+00:00",
+  "trace_id": "trace-degraded-retrieval-missing-source"
+}

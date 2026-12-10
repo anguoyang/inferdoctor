@@ -1,0 +1,123 @@
+{
+  "schema_version": "inferdoctor.rag.trace.v1",
+  "trace_id": "trace-healthy",
+  "timestamp": "2026-11-08T13:06:43.179969+00:00",
+  "case_id": "returns-window-001",
+  "system": {
+    "name": "mini-rag-harness"
+  },
+  "pipeline": {
+    "name": "mini-rag",
+    "version": "1"
+  },
+  "input": {
+    "original_question": "What is the return window for the blue widget?",
+    "language": "en"
+  },
+  "retrieval": {
+    "query": "What is the return window for the blue widget?",
+    "top_k_requested": 5,
+    "candidates": [
+      {
+        "chunk_id": "returns-policy#1",
+        "source_id": "returns-policy",
+        "title": "returns-policy",
+        "rank": 1,
+        "score": 0.5226,
+        "text": "Blue widget returns. The blue widget can be returned within 30 days of delivery. Keep the receipt, because a receipt is required for every return.",
+        "text_sha256": "1d7335978571e93c4ae215c11cf24a8af176fa93bd60c4b73e4c17816f37d8ae",
+        "text_length": 146,
+        "selected_for_context": true
+      },
+      {
+        "chunk_id": "shipping-info#1",
+        "source_id": "shipping-info",
+        "title": "shipping-info",
+        "rank": 2,
+        "score": 0.2356,
+        "text": "Shipping. Standard shipping for the blue widget takes 5 business days. Express delivery takes 2 business days and costs extra.",
+        "text_sha256": "8b68223d7da5b48f7992305b646e8102bcae077bc4ba5edad1447d254e204518",
+        "text_length": 126,
+        "selected_for_context": true
+      },
+      {
+        "chunk_id": "warranty-info#1",
+        "source_id": "warranty-info",
+        "title": "warranty-info",
+        "rank": 3,
+        "score": 0.1984,
+        "text": "Warranty. The blue widget includes a 2 year warranty. Warranty claims require the original receipt and the product serial number.",
+        "text_sha256": "7a23715d96ca59c2f0f583b5d2e4ce9f9c2dae2506dd7e64a6335d0f0b3b52a8",
+        "text_length": 129,
+        "selected_for_context": true
+      },
+      {
+        "chunk_id": "returns-accessories#1",
+        "source_id": "returns-accessories",
+        "title": "returns-accessories",
+        "rank": 4,
+        "score": 0.1365,
+        "text": "Accessory returns. Cables and cases can be returned within 14 days of delivery if the packaging is unopened.",
+        "text_sha256": "616a07a7e713050c81163e258e179091688044d76fa054d243cb9f3c6bd97aff",
+        "text_length": 108,
+        "selected_for_context": false
+      },
+      {
+        "chunk_id": "refund-policy#1",
+        "source_id": "refund-policy",
+        "title": "refund-policy",
+        "rank": 5,
+        "score": 0.0695,
+        "text": "Refunds. Approved refunds are issued to the original payment method within 10 business days after the returned item arrives.",
+        "text_sha256": "98cc2d3665677c53b8f081d409fec293dd57e62f61968164304451a059fb3c54",
+        "text_length": 124,
+        "selected_for_context": false
+      }
+    ],
+    "latency_ms": 1,
+    "backend": "tfidf-cosine",
+    "status": "ok"
+  },
+  "context_selection": {
+    "selected_chunk_ids": [
+      "returns-policy#1",
+      "shipping-info#1",
+      "warranty-info#1"
+    ],
+    "dropped_chunk_ids": [
+      "returns-accessories#1",
+      "refund-policy#1"
+    ],
+    "drop_reasons": {},
+    "context_text": "Blue widget returns. The blue widget can be returned within 30 days of delivery. Keep the receipt, because a receipt is required for every return. Shipping. Standard shipping for the blue widget takes 5 business days. Express delivery takes 2 business days and costs extra. Warranty. The blue widget includes a 2 year warranty. Warranty claims require the original receipt and the product serial number.",
+    "context_length_chars": 403,
+    "truncated": false
+  },
+  "prompt": {
+    "grounding_instruction_present": true,
+    "citation_instruction_present": false,
+    "refusal_instruction_present": true
+  },
+  "generation": {
+    "provider": "extractive-stub",
+    "model": "extractive-stub-v1",
+    "raw_answer": "The blue widget can be returned within 30 days of delivery.",
+    "streaming": false,
+    "total_ms": 1,
+    "status": "ok"
+  },
+  "postprocessing": {
+    "final_answer": "The blue widget can be returned within 30 days of delivery.",
+    "transformations": [],
+    "status": "ok"
+  },
+  "timings": {
+    "total_ms": 2
+  },
+  "privacy": {
+    "content_included": true,
+    "redaction_applied": false,
+    "private_data_present": false,
+    "export_mode": "synthetic"
+  }
+}
