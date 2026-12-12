@@ -618,7 +618,7 @@ Its sibling RK Edge Doctor diagnoses Rockchip edge boards at the hardware/board 
 
 ## Evaluation requests
 
-Stuck on a conversion that fails somewhere in the middle, and need the failing layer pinned down on your own model? Evaluation requests: https://forwarddeployedge.com/solutions/evaluation/ (handled by MicroMotion Labs, https://github.com/micromotion-labs)
+Stuck on a conversion that fails somewhere in the middle, and need the failing layer pinned down on your own model? Evaluation requests: https://forwarddeployedge.com/packs/services/#section-0 (handled by MicroMotion Labs, https://github.com/micromotion-labs)
 
 ## Development
 
