@@ -23,35 +23,35 @@ class ModelFitResult:
     use_cases: List[str]
 
 
-def _reason(fit: str, vram_gib: Optional[float], estimated: float) -> str:
+def _reason(fit: str, vram_gib: Optional[float], estimated: float, language: str) -> str:
     if vram_gib is None:
-        return "No VRAM figure was available, so this is only a rough memory class estimate."
+        return t("model_fit_data_reason_no_vram", language)
     if fit == "LIKELY OK":
-        return "Available VRAM is several GiB above the simple memory estimate."
+        return t("model_fit_data_reason_headroom", language)
     if fit == "MAYBE":
-        return "Available VRAM is close to the estimate, so context length and runtime overhead matter."
-    return "The simple memory estimate ({0:.1f} GiB) exceeds the provided VRAM.".format(estimated)
+        return t("model_fit_data_reason_close", language)
+    return t("model_fit_data_reason_exceeds", language, estimated=estimated)
 
 
-def _use_cases(size_b: float, fit: str, vram_gib: Optional[float]) -> list[str]:
+def _use_cases(size_b: float, fit: str, vram_gib: Optional[float], language: str) -> list[str]:
     if fit == "UNLIKELY":
         return [
-            "Not recommended for GPU optimized serving with the provided memory.",
-            "Try CPU-only experimentation, a smaller model size class, or lower context length.",
+            t("model_fit_data_use_case_unlikely_1", language),
+            t("model_fit_data_use_case_unlikely_2", language),
         ]
     if size_b <= 8:
         return [
-            "Likely suitable for personal chatbot, restaurant ordering assistant, and customer service demos.",
-            "Good first step before document Q&A or local API serving.",
+            t("model_fit_data_use_case_small_1", language),
+            t("model_fit_data_use_case_small_2", language),
         ]
     if size_b <= 14:
         return [
-            "Likely suitable for customer service chatbot, document Q&A, and local OpenAI-compatible API demos when endpoint checks pass.",
-            "Maybe suitable for small team RAG depending on context length and embedding workload.",
+            t("model_fit_data_use_case_mid_1", language),
+            t("model_fit_data_use_case_mid_2", language),
         ]
     return [
-        "Maybe suitable for local API and GPU optimized serving when VRAM headroom is real.",
-        "Not the first choice for beginner templates unless smaller models already work.",
+        t("model_fit_data_use_case_large_1", language),
+        t("model_fit_data_use_case_large_2", language),
     ]
 
 
@@ -60,7 +60,12 @@ def estimate_model_fit(
     quant: str = "q4",
     runtime: Optional[str] = None,
     vram_gib: Optional[float] = None,
+    language: str = "en",
 ) -> ModelFitResult:
+    # The default stays "en" (not "auto") so direct callers get byte-identical
+    # results in every locale; the CLI dispatch passes the resolved language
+    # explicitly. The fit verdict itself is a data value compared in code,
+    # so it stays language-neutral in every language.
     size_b = parse_model_size_b(size)
     if size_b is None:
         size_b = 7.0
@@ -70,19 +75,19 @@ def estimate_model_fit(
     estimated = estimate_model_memory_gib(size_b, quant, runtime)
     if resolved_vram is None:
         fit = "MAYBE"
-        caveat = "Use --vram for a clearer estimate. CPU-only fallback may work but can be slow."
+        caveat = t("model_fit_data_caveat_no_vram", language)
     elif resolved_vram >= estimated + 4:
         fit = "LIKELY OK"
-        caveat = "There appears to be memory headroom, but context length and runtime settings still matter."
+        caveat = t("model_fit_data_caveat_headroom", language)
     elif resolved_vram >= estimated:
         fit = "MAYBE"
-        caveat = "Memory is close to the estimate; reduce context length or use a smaller quantization/runtime setting."
+        caveat = t("model_fit_data_caveat_close", language)
     else:
         fit = "UNLIKELY"
-        caveat = "Estimated memory exceeds available VRAM; choose a smaller model, lower context, or CPU/offload fallback."
-    easiest_path = "Try Ollama or LM Studio first with a quantized model size class that fits this estimate."
-    performance_path = "Use vLLM or SGLang only after endpoint and VRAM checks pass; tune context and concurrency carefully."
-    unknowns = "This estimate does not know exact model architecture, context length, KV cache size, batch size, or runtime flags."
+        caveat = t("model_fit_data_caveat_exceeds", language)
+    easiest_path = t("model_fit_data_easiest_path", language)
+    performance_path = t("model_fit_data_performance_path", language)
+    unknowns = t("model_fit_data_unknowns", language)
     return ModelFitResult(
         size_b=size_b,
         quant=quant,
@@ -90,12 +95,12 @@ def estimate_model_fit(
         vram_gib=resolved_vram,
         estimated_memory_gib=estimated,
         fit=fit,
-        reason=_reason(fit, resolved_vram, estimated),
+        reason=_reason(fit, resolved_vram, estimated, language),
         easiest_path=easiest_path,
         performance_path=performance_path,
         caveat=caveat,
         unknowns=unknowns,
-        use_cases=_use_cases(size_b, fit, resolved_vram),
+        use_cases=_use_cases(size_b, fit, resolved_vram, language),
     )
 
 

@@ -123,7 +123,7 @@ def test_capacity_english_output_is_byte_identical(fake_detect, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "language, title, ram_line, vram_line, size_line, readiness_label, footer_line",
+    "language, title, ram_line, vram_line, size_line, readiness_label, footer_line, note_line",
     [
         (
             "en",
@@ -133,6 +133,7 @@ def test_capacity_english_output_is_byte_identical(fake_detect, monkeypatch):
             "  Model size: 14B",
             "Workload readiness:",
             "Capacity estimates are rough heuristics, not benchmarks.",
+            "Heuristic assumes Q4-style quantization.",
         ),
         (
             "zh",
@@ -142,6 +143,7 @@ def test_capacity_english_output_is_byte_identical(fake_detect, monkeypatch):
             "  模型大小：14B",
             "工作负载就绪度：",
             "容量估算只是粗略的启发式结果，不是基准测试。",
+            "此启发式估算假设使用 Q4 风格的量化。",
         ),
         (
             "ja",
@@ -151,6 +153,7 @@ def test_capacity_english_output_is_byte_identical(fake_detect, monkeypatch):
             "  モデルサイズ: 14B",
             "ワークロード準備状況:",
             "容量の見積もりは大まかなヒューリスティックであり、ベンチマークではありません。",
+            "このヒューリスティックは Q4 スタイルの量子化を前提としています。",
         ),
     ],
 )
@@ -163,6 +166,7 @@ def test_capacity_localization_and_data_preservation(
     size_line,
     readiness_label,
     footer_line,
+    note_line,
 ):
     fake_detect(_hardware())
 
@@ -176,12 +180,13 @@ def test_capacity_localization_and_data_preservation(
     assert size_line in rendered
     assert readiness_label in rendered
     assert footer_line in rendered
-    # Workload names, readiness verdicts, and notes are estimate-layer
-    # content and stay verbatim in every language.
+    # Workload names and readiness verdicts are data values and stay
+    # verbatim in every language; estimate notes are estimate-layer
+    # content and are localized.
     assert "Use case: customer service" in rendered
     assert "7B/8B quantized models" in rendered
     assert "LIKELY OK" in rendered
-    assert "Heuristic assumes Q4-style quantization." in rendered
+    assert note_line in rendered
 
 
 @pytest.mark.parametrize(

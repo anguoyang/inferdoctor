@@ -165,8 +165,12 @@ def estimate_model_memory_gib(
 
 
 def estimate_requested_model(
-    hardware: CapacityHardware, request: CapacityRequest
+    hardware: CapacityHardware, request: CapacityRequest, language: str = "en"
 ) -> Optional[CapacityRow]:
+    # The language default stays "en" (not "auto") so direct callers get
+    # byte-identical rows in every locale; render_capacity and the CLI pass
+    # the resolved language explicitly. Workload names and readiness
+    # verdicts are data values and stay language-neutral in every language.
     if request.model_size_b is None and request.runtime is None:
         return None
 
@@ -178,21 +182,32 @@ def estimate_requested_model(
 
     if memory is None:
         readiness = "UNKNOWN"
-        note = "No memory figure was available for this heuristic."
+        note = t("capacity_data_note_requested_no_memory", language)
     elif memory >= required + 4:
         readiness = "LIKELY OK"
-        note = "Estimated {0} need is about {1:.1f} GiB; {2} has headroom.".format(
-            quant.upper(), required, memory_label
+        note = t(
+            "capacity_data_note_requested_headroom",
+            language,
+            quant=quant.upper(),
+            required=required,
+            memory_label=memory_label,
         )
     elif memory >= required:
         readiness = "MAYBE"
-        note = "Estimated {0} need is about {1:.1f} GiB; reduce context if needed.".format(
-            quant.upper(), required
+        note = t(
+            "capacity_data_note_requested_close",
+            language,
+            quant=quant.upper(),
+            required=required,
         )
     else:
         readiness = "UNLIKELY"
-        note = "Estimated {0} need is about {1:.1f} GiB, above available {2}.".format(
-            quant.upper(), required, memory_label
+        note = t(
+            "capacity_data_note_requested_exceeds",
+            language,
+            quant=quant.upper(),
+            required=required,
+            memory_label=memory_label,
         )
 
     runtime = request.runtime or "generic"
@@ -203,7 +218,9 @@ def estimate_requested_model(
     )
 
 
-def _use_case_readiness(vram: Optional[float], ram: Optional[float]) -> list[CapacityRow]:
+def _use_case_readiness(
+    vram: Optional[float], ram: Optional[float], language: str
+) -> list[CapacityRow]:
     rows: list[CapacityRow] = []
     cpu_ok = _at_least(ram, 8)
     small_gpu = _at_least(vram, 8)
@@ -213,82 +230,82 @@ def _use_case_readiness(vram: Optional[float], ram: Optional[float]) -> list[Cap
         CapacityRow(
             "Use case: personal chatbot",
             "LIKELY OK" if small_gpu or _at_least(ram, 16) else "MAYBE",
-            "Try the customer-service or ollama-chat path with a small quantized model.",
+            t("capacity_data_note_uc_personal_chatbot", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: customer service",
             "LIKELY OK" if small_gpu or _at_least(ram, 16) else "MAYBE",
-            "Use the customer-service template, then validate and smoke-test before connecting an endpoint.",
+            t("capacity_data_note_uc_customer_service", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: document Q&A",
             "LIKELY OK" if mid_gpu or _at_least(ram, 16) else "MAYBE",
-            "Start with local-doc-qa keyword retrieval; add embeddings later.",
+            t("capacity_data_note_uc_document_qa", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: restaurant ordering",
             "LIKELY OK" if small_gpu or cpu_ok else "MAYBE",
-            "Use the restaurant-ordering template for a concrete local demo.",
+            t("capacity_data_note_uc_restaurant_ordering", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: local API",
             "LIKELY OK" if strong_gpu else "MAYBE" if mid_gpu else "NOT RECOMMENDED",
-            "Validate /v1/models first; vLLM/SGLang need GPU headroom.",
+            t("capacity_data_note_uc_local_api", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: small team RAG",
             "LIKELY OK" if strong_gpu else "MAYBE" if mid_gpu or _at_least(ram, 32) else "NOT RECOMMENDED",
-            "Plan for embeddings, retrieval, and serving overhead beyond the chat model.",
+            t("capacity_data_note_uc_small_team_rag", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: CPU-only experiments",
             "LIKELY OK" if cpu_ok else "MAYBE",
-            "Good for diagnosis, templates, keyword retrieval, and very small models.",
+            t("capacity_data_note_uc_cpu_only", language),
         )
     )
     rows.append(
         CapacityRow(
             "Use case: GPU optimized serving",
             "LIKELY OK" if strong_gpu else "MAYBE" if mid_gpu else "NOT RECOMMENDED",
-            "Use vLLM or SGLang only after NVIDIA and endpoint checks pass.",
+            t("capacity_data_note_uc_gpu_serving", language),
         )
     )
     return rows
 
 
 def estimate_capacity(
-    hardware: CapacityHardware, request: Optional[CapacityRequest] = None
+    hardware: CapacityHardware,
+    request: Optional[CapacityRequest] = None,
+    language: str = "en",
 ) -> List[CapacityRow]:
+    # See estimate_requested_model for the pinned "en" default rationale.
     ram = hardware.total_ram_gib
     vram = hardware.vram_gib
     rows: List[CapacityRow] = []
     if request is not None:
-        requested = estimate_requested_model(hardware, request)
+        requested = estimate_requested_model(hardware, request, language)
         if requested is not None:
             rows.append(requested)
 
-    rows.extend(_use_case_readiness(vram, ram))
+    rows.extend(_use_case_readiness(vram, ram, language))
 
     rows.append(
         CapacityRow(
             "CPU-only local AI",
             "LIMITED" if not _at_least(ram, 16) else "POSSIBLE",
-            (
-                "Useful for embeddings, small models, and diagnostics; "
-                "expect slower generation without GPU."
-            ),
+            t("capacity_data_note_cpu_only_row", language),
         )
     )
 
@@ -297,7 +314,7 @@ def estimate_capacity(
         CapacityRow(
             "Small local chat models",
             "LIKELY OK" if small_ok else "MAYBE",
-            "Best with quantized models and conservative context length.",
+            t("capacity_data_note_small_chat", language),
         )
     )
 
@@ -311,7 +328,7 @@ def estimate_capacity(
         CapacityRow(
             "7B/8B quantized models",
             seven_b,
-            "Heuristic assumes Q4-style quantization.",
+            t("capacity_data_note_7b", language),
         )
     )
 
@@ -325,7 +342,7 @@ def estimate_capacity(
         CapacityRow(
             "14B quantized models",
             fourteen_b,
-            "May need lower context length or CPU offload.",
+            t("capacity_data_note_14b", language),
         )
     )
 
@@ -339,21 +356,19 @@ def estimate_capacity(
         CapacityRow(
             "32B quantized models",
             thirty_two_b,
-            "Memory headroom matters more than model name.",
+            t("capacity_data_note_32b", language),
         )
     )
 
     if _at_least(vram, 24):
         vllm = "LIKELY OK"
-        vllm_note = (
-            "Suitable for smaller FP16/BF16 serving; model and context still decide."
-        )
+        vllm_note = t("capacity_data_note_vllm_headroom", language)
     elif _at_least(vram, 16):
         vllm = "MEMORY LIMITED"
-        vllm_note = "May work for smaller models with tight memory settings."
+        vllm_note = t("capacity_data_note_vllm_limited", language)
     else:
         vllm = "UNLIKELY"
-        vllm_note = "vLLM FP16 serving usually needs substantial GPU memory."
+        vllm_note = t("capacity_data_note_vllm_unlikely", language)
     rows.append(CapacityRow("vLLM FP16 serving", vllm, vllm_note))
 
     if _either(vram, ram, 8, 16):
@@ -366,7 +381,7 @@ def estimate_capacity(
         CapacityRow(
             "Ollama quantized usage",
             ollama,
-            "Ollama-style quantized models are the intended fit for this estimate.",
+            t("capacity_data_note_ollama", language),
         )
     )
     return rows
@@ -392,7 +407,7 @@ def render_capacity(
         quant=quant,
         runtime=runtime,
     )
-    rows = estimate_capacity(hardware, request)
+    rows = estimate_capacity(hardware, request, language)
     gpu_label = hardware.gpu_name or t("capacity_gpu_none", language)
     vram_label = _fmt_gib(hardware.vram_gib, language)
     if hardware.vram_source == "override":

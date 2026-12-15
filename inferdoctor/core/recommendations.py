@@ -66,38 +66,44 @@ def _runtime_for(goal: str, preference: str, vram_gib: Optional[float]) -> str:
     return "Ollama or llama.cpp-style CPU fallback"
 
 
-def _paths_for(goal: str, template: str, vram_gib: Optional[float]) -> tuple[str, str]:
+def _paths_for(
+    goal: str, template: str, vram_gib: Optional[float], language: str
+) -> tuple[str, str]:
     if template in {"customer-service", "restaurant-ordering", "local-doc-qa"}:
-        easiest = "Use Ollama or LM Studio with an OpenAI-compatible endpoint, then create the {0} template.".format(template)
+        easiest = t("recommend_data_easiest_template", language, template=template)
     else:
-        easiest = "Use Ollama or LM Studio first, then inspect the {0} template guidance.".format(template)
+        easiest = t("recommend_data_easiest_inspect", language, template=template)
     if vram_gib is not None and vram_gib >= 16:
-        performance = "Use vLLM or SGLang after confirming the endpoint with inferdoctor check."
+        performance = t("recommend_data_performance_ready", language)
     else:
-        performance = "Postpone vLLM/SGLang until GPU VRAM and driver readiness are confirmed."
+        performance = t("recommend_data_performance_postpone", language)
     return easiest, performance
 
 
-def _use_case_guidance(goal: str, template: str, vram_gib: Optional[float], preference: str) -> list[str]:
+def _use_case_guidance(
+    goal: str, template: str, vram_gib: Optional[float], preference: str, language: str
+) -> list[str]:
     if vram_gib is None:
-        memory_note = "MAYBE suitable until VRAM/RAM is provided; start with CPU-only experimentation or a small local chat."
+        memory_note = t("recommend_data_guidance_memory_none", language)
     elif vram_gib >= 24:
-        memory_note = "LIKELY suitable for personal chatbot, customer service chatbot, document Q&A, restaurant ordering assistant, and a local OpenAI-compatible API."
+        memory_note = t("recommend_data_guidance_memory_24", language)
     elif vram_gib >= 12:
-        memory_note = "LIKELY suitable for personal chatbot and small template demos; MAYBE suitable for document Q&A with conservative model/context settings."
+        memory_note = t("recommend_data_guidance_memory_12", language)
     elif preference == "cpu":
-        memory_note = "LIKELY suitable for CPU-only experimentation and template smoke tests; not recommended for GPU optimized serving."
+        memory_note = t("recommend_data_guidance_memory_cpu", language)
     else:
-        memory_note = "MAYBE suitable for CPU-only experimentation; not recommended for larger local serving without more memory."
+        memory_note = t("recommend_data_guidance_memory_low", language)
 
     if goal == "document-qa":
-        goal_note = "Template suggestion: local-doc-qa first; upgrade to Dify or a vector database after the endpoint is healthy."
+        goal_note = t("recommend_data_guidance_goal_document_qa", language)
     elif goal == "restaurant-ordering":
-        goal_note = "Template suggestion: restaurant-ordering for a concrete demo with menu and policy data."
+        goal_note = t("recommend_data_guidance_goal_restaurant", language)
     elif goal == "local-api":
-        goal_note = "Runtime suggestion: validate an OpenAI-compatible endpoint before building app logic."
+        goal_note = t("recommend_data_guidance_goal_local_api", language)
     else:
-        goal_note = "Template suggestion: {0} with validate and smoke-test before calling a live endpoint.".format(template)
+        goal_note = t(
+            "recommend_data_guidance_goal_template", language, template=template
+        )
     return [memory_note, goal_note]
 
 
@@ -106,7 +112,13 @@ def recommend_stack(
     preference: Optional[str] = None,
     hardware: str = "auto",
     vram_gib: Optional[float] = None,
+    language: str = "en",
 ) -> StackRecommendation:
+    # The default stays "en" (not "auto") so direct callers (including the
+    # stack plan builders) get byte-identical results in every locale; the
+    # CLI dispatch passes the resolved language explicitly. The fit label,
+    # runtime, and model size class are data values and stay
+    # language-neutral in every language.
     setup = recommend_setup(goal, preference)
     resolved_vram = vram_gib
     hardware_label = "provided VRAM override" if vram_gib is not None and hardware == "auto" else hardware
@@ -116,14 +128,16 @@ def recommend_stack(
         hardware_label = detected.gpu_name or detected.architecture or "auto"
     runtime = _runtime_for(setup.goal, setup.preference, resolved_vram)
     model_size = _model_size_for(resolved_vram, setup.preference)
-    easiest_path, performance_path = _paths_for(setup.goal, setup.template, resolved_vram)
-    why = (
-        "The recommendation balances your goal, preference, and available VRAM."
-        if resolved_vram is not None
-        else "No reliable VRAM figure was provided, so the recommendation starts conservatively."
+    easiest_path, performance_path = _paths_for(
+        setup.goal, setup.template, resolved_vram, language
     )
-    caveats = "Model size, context length, quantization, concurrent users, and runtime flags can change memory use."
-    unknowns = "InferDoctor does not know which exact model, context length, prompt load, or server flags you will use yet."
+    why = (
+        t("recommend_data_why_detected", language)
+        if resolved_vram is not None
+        else t("recommend_data_why_conservative", language)
+    )
+    caveats = t("recommend_data_caveats", language)
+    unknowns = t("recommend_data_unknowns", language)
     return StackRecommendation(
         goal=setup.goal,
         preference=setup.preference,
@@ -138,7 +152,7 @@ def recommend_stack(
         performance_path=performance_path,
         caveats=caveats,
         unknowns=unknowns,
-        use_case_guidance=_use_case_guidance(setup.goal, setup.template, resolved_vram, setup.preference),
+        use_case_guidance=_use_case_guidance(setup.goal, setup.template, resolved_vram, setup.preference, language),
     )
 
 

@@ -2453,6 +2453,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     preference=args.preference,
                     hardware=args.hardware,
                     vram_gib=args.vram,
+                    language=language,
                 ),
                 language,
             )
@@ -2507,6 +2508,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         quant=args.quant,
                         runtime=args.runtime,
                         vram_gib=args.vram,
+                        language=language,
                     ),
                     language,
                 )
