@@ -265,11 +265,3 @@ def test_optimize_endpoint_cli_language_flag_overrides_config(tmp_path, capsys):
     output = capsys.readouterr().out
     assert exit_code == 0
     assert "エンドポイント UX 最適化アドバイス" in output
-
-
-def test_optimize_rag_cli_still_rejects_language(capsys):
-    # The RAG report is not wired for --language in this slice.
-    with pytest.raises(SystemExit) as excinfo:
-        main(["--language", "zh", "optimize", "rag"])
-
-    assert excinfo.value.code == 2

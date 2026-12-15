@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -497,6 +497,8 @@ def _parser() -> argparse.ArgumentParser:
     optimize_rag.add_argument("--model-size", type=_model_size, help="Model size class such as 7b, 14b, or 32b")
     optimize_rag.add_argument("--vram", type=_positive_float, help="Available VRAM in GiB")
     optimize_rag.add_argument("--profile", choices=profile_names(), help="Application experience profile for RAG UX context")
+    optimize_rag.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(optimize_rag)
     optimize_plan = optimize_subparsers.add_parser(
         "plan",
         help="Generate an actionable optimization plan",
@@ -1554,7 +1556,7 @@ def _language_supported(args) -> bool:
     if args.command == "rag":
         return getattr(args, "rag_command", None) == "gate"
     if args.command == "optimize":
-        return getattr(args, "optimize_command", None) in ("plan", "endpoint")
+        return getattr(args, "optimize_command", None) in ("plan", "endpoint", "rag")
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     return False
@@ -1582,7 +1584,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
             "other commands may remain English"
         )
 
@@ -1687,6 +1689,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             ), args.profile), language))
             return 0
         if args.optimize_command == "rag":
+            rag_config = _load(getattr(args, "config", None))
+            language = getattr(args, "language", None)
+            if language is None and rag_config.language != "auto":
+                language = rag_config.language
+            # The RAG report shares its renderer with the endpoint report,
+            # whose default is pinned to English. Keep that default here
+            # too: only an explicit --language or a config language other
+            # than "auto" localizes the frame, so with neither the output
+            # stays byte-identical in every locale.
             print(render_optimization_report(apply_profile_to_optimization_report(advise_rag(
                 docs=args.docs,
                 chunks=args.chunks,
@@ -1703,7 +1714,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 streaming=args.streaming,
                 model_size=args.model_size,
                 vram_gib=args.vram,
-            ), args.profile)))
+            ), args.profile), language or "en"))
             return 0
         if args.optimize_command == "plan":
             if (args.baseline and not args.candidate) or (args.candidate and not args.baseline):

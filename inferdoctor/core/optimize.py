@@ -351,15 +351,17 @@ def advise_rag(
 
 
 def render_optimization_report(report: OptimizationReport, language: str = "en") -> str:
-    # This renderer is shared with the RAG report, whose call sites are not
-    # wired for --language yet; the default therefore stays "en" (not "auto")
-    # so unwired callers render byte-identical output in every locale. The
-    # optimize endpoint CLI dispatch passes the resolved language explicitly.
-    # Only the frame is localized here: the advisor-generated situation,
-    # bottleneck, quick-win, and caveat text stays language-neutral.
+    # This renderer is shared by the endpoint and RAG reports. The default
+    # stays "en" (not "auto") so direct callers render byte-identical output
+    # in every locale; both CLI dispatches pass the resolved language
+    # explicitly. Only the frame is localized here: the advisor-generated
+    # situation, bottleneck, quick-win, and caveat text stays
+    # language-neutral.
     title = report.title
     if title == "Endpoint UX Optimization Advice":
         title = t("optimize_endpoint_title", language)
+    if title == "RAG UX Optimization Advice":
+        title = t("optimize_rag_title", language)
     lines = [title, "=" * 57, t("optimize_report_situation", language)]
     lines.extend("- {0}".format(item) for item in report.situation)
     lines.extend(["", t("optimize_report_bottlenecks", language)])
