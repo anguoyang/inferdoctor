@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -473,6 +473,8 @@ def _parser() -> argparse.ArgumentParser:
     optimize_endpoint.add_argument("--cold-start", action="store_true", help="Whether the first request is noticeably slower")
     optimize_endpoint.add_argument("--cpu-fallback-suspected", action="store_true", help="Whether runtime logs or behavior suggest CPU fallback")
     optimize_endpoint.add_argument("--profile", choices=profile_names(), help="Application experience profile for advice context")
+    optimize_endpoint.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(optimize_endpoint)
     optimize_rag = optimize_subparsers.add_parser(
         "rag",
         help="Suggest RAG user-experience optimizations",
@@ -1552,7 +1554,7 @@ def _language_supported(args) -> bool:
     if args.command == "rag":
         return getattr(args, "rag_command", None) == "gate"
     if args.command == "optimize":
-        return getattr(args, "optimize_command", None) == "plan"
+        return getattr(args, "optimize_command", None) in ("plan", "endpoint")
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     return False
@@ -1580,7 +1582,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
             "other commands may remain English"
         )
 
@@ -1665,6 +1667,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
     if args.command == "optimize":
         if args.optimize_command == "endpoint":
+            endpoint_config = _load(getattr(args, "config", None))
+            language = getattr(args, "language", None) or endpoint_config.language
             print(render_optimization_report(apply_profile_to_optimization_report(advise_endpoint(
                 runtime=args.runtime,
                 vram_gib=args.vram,
@@ -1680,7 +1684,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 docker=args.docker,
                 cold_start=args.cold_start,
                 cpu_fallback_suspected=args.cpu_fallback_suspected,
-            ), args.profile)))
+            ), args.profile), language))
             return 0
         if args.optimize_command == "rag":
             print(render_optimization_report(apply_profile_to_optimization_report(advise_rag(
