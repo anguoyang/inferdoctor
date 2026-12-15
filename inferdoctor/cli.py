@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, and provider list/show/check). "
+            "scenario, perf, provider list/show/check, and model fit). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, and provider list/show/check). "
+            "scenario, perf, provider list/show/check, and model fit). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -441,6 +441,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=("ollama", "vllm"),
         help="Runtime overhead heuristic",
     )
+    model_fit.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(model_fit)
 
     optimize = subparsers.add_parser(
         "optimize",
@@ -1515,6 +1517,8 @@ def _language_supported(args) -> bool:
         return True
     if args.command == "provider":
         return getattr(args, "provider_command", None) in ("list", "show", "check")
+    if args.command == "model":
+        return getattr(args, "model_command", None) == "fit"
     return False
 
 
@@ -1540,7 +1544,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, and provider list/show/check); "
+            "profile, scenario, perf, provider list/show/check, and model fit); "
             "other commands may remain English"
         )
 
@@ -2411,6 +2415,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
     if args.command == "model":
         if args.model_command == "fit":
+            model_config = _load(getattr(args, "config", None))
+            language = getattr(args, "language", None) or model_config.language
             print(
                 render_model_fit(
                     estimate_model_fit(
@@ -2418,7 +2424,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         quant=args.quant,
                         runtime=args.runtime,
                         vram_gib=args.vram,
-                    )
+                    ),
+                    language,
                 )
             )
             return 0

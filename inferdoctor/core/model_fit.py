@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from inferdoctor.core.capacity import detect_hardware, estimate_model_memory_gib, parse_model_size_b
+from inferdoctor.i18n import t
 
 
 @dataclass(frozen=True)
@@ -98,41 +99,49 @@ def estimate_model_fit(
     )
 
 
-def render_model_fit(result: ModelFitResult) -> str:
-    vram = "unknown" if result.vram_gib is None else "{0:g} GiB".format(result.vram_gib)
-    runtime = result.runtime or "generic"
+def render_model_fit(result: ModelFitResult, language: str = "auto") -> str:
+    vram = (
+        t("model_fit_vram_unknown", language)
+        if result.vram_gib is None
+        else "{0:g} GiB".format(result.vram_gib)
+    )
+    runtime = result.runtime or t("model_fit_runtime_generic", language)
     lines = [
-        "InferDoctor Model Fit Advisor",
+        t("model_fit_title", language),
         "=" * 57,
-        "Heuristic estimate only. This is not a benchmark.",
+        t("model_fit_subtitle", language),
         "",
-        "Request:",
-        "  Model size: {0:g}B".format(result.size_b),
-        "  Quantization: {0}".format(result.quant.upper()),
-        "  Runtime: {0}".format(runtime),
-        "  VRAM: {0}".format(vram),
+        t("model_fit_request", language),
+        t("model_fit_model_size", language, size=result.size_b),
+        t("model_fit_quantization", language, quant=result.quant.upper()),
+        t("model_fit_runtime", language, runtime=runtime),
+        t("model_fit_vram", language, vram=vram),
         "",
-        "Estimate:",
-        "  Estimated memory: {0:.1f} GiB".format(result.estimated_memory_gib),
-        "  Fit: {0}".format(result.fit),
-        "  Why: {0}".format(result.reason),
+        t("model_fit_estimate", language),
+        t(
+            "model_fit_estimated_memory",
+            language,
+            memory=result.estimated_memory_gib,
+        ),
+        t("model_fit_fit", language, fit=result.fit),
+        t("model_fit_why", language, reason=result.reason),
         "",
-        "Runtime guidance:",
-        "  Easiest path: {0}".format(result.easiest_path),
-        "  Performance path: {0}".format(result.performance_path),
+        t("model_fit_runtime_guidance", language),
+        t("model_fit_easiest_path", language, path=result.easiest_path),
+        t("model_fit_performance_path", language, path=result.performance_path),
         "",
-        "Use-case guidance:",
+        t("model_fit_use_cases", language),
     ]
     lines.extend("  - {0}".format(item) for item in result.use_cases)
     lines.extend([
         "",
-        "Memory caveats:",
+        t("model_fit_memory_caveats", language),
         "  {0}".format(result.caveat),
         "",
-        "What InferDoctor does not know yet:",
+        t("model_fit_unknowns", language),
         "  {0}".format(result.unknowns),
         "",
-        "Next commands:",
+        t("model_fit_next_commands", language),
         "  inferdoctor capacity --model-size {0:g}b --quant {1}{2}".format(
             result.size_b,
             result.quant,
