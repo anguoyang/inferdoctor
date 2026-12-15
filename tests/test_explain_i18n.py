@@ -40,7 +40,8 @@ def test_explain_english_output_is_byte_identical(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "language, title_prefix, meaning_label, causes_label, next_label, related_label",
+    "language, title_prefix, meaning_label, causes_label, next_label, related_label, "
+    "expected_title, expected_meaning, expected_cause, expected_step",
     [
         (
             "en",
@@ -49,6 +50,10 @@ def test_explain_english_output_is_byte_identical(monkeypatch):
             "Common causes:",
             "What to try next:",
             "Related InferDoctor command:",
+            "OpenAI-compatible endpoint returned 404",
+            "  The server responded, but InferDoctor could not find the expected /v1/models route.",
+            "  - The endpoint is missing the /v1 prefix.",
+            "  - Retry the component check with --endpoint.",
         ),
         (
             "zh",
@@ -57,6 +62,10 @@ def test_explain_english_output_is_byte_identical(monkeypatch):
             "常见原因：",
             "接下来可以尝试：",
             "相关的 InferDoctor 命令：",
+            "OpenAI 兼容端点返回 404",
+            "  服务器有响应，但 InferDoctor 未找到预期的 /v1/models 路由。",
+            "  - 端点缺少 /v1 前缀。",
+            "  - 使用 --endpoint 重新运行组件检查。",
         ),
         (
             "ja",
@@ -65,25 +74,38 @@ def test_explain_english_output_is_byte_identical(monkeypatch):
             "よくある原因:",
             "次に試すこと:",
             "関連する InferDoctor コマンド:",
+            "OpenAI 互換エンドポイントが 404 を返しました",
+            "  サーバーは応答しましたが、InferDoctor は想定される /v1/models ルートを見つけられませんでした。",
+            "  - エンドポイントに /v1 プレフィックスがありません。",
+            "  - --endpoint を指定してコンポーネントチェックを再試行してください。",
         ),
     ],
 )
 def test_explain_localization_and_data_preservation(
-    language, title_prefix, meaning_label, causes_label, next_label, related_label
+    language,
+    title_prefix,
+    meaning_label,
+    causes_label,
+    next_label,
+    related_label,
+    expected_title,
+    expected_meaning,
+    expected_cause,
+    expected_step,
 ):
     rendered = render_explanation("openai-compatible-404", language=language)
 
     assert rendered.startswith(
-        "{0}OpenAI-compatible endpoint returned 404\n{1}\n".format(title_prefix, "=" * 57)
+        "{0}{1}\n{2}\n".format(title_prefix, expected_title, "=" * 57)
     )
     assert meaning_label in rendered
     assert causes_label in rendered
     assert next_label in rendered
     assert related_label in rendered
-    # Explanation body text is data-layer content and stays verbatim.
-    assert "  The server responded, but InferDoctor could not find the expected /v1/models route." in rendered
-    assert "  - The endpoint is missing the /v1 prefix." in rendered
-    assert "  - Retry the component check with --endpoint." in rendered
+    # Explanation body text is data-layer content, localized via i18n keys.
+    assert expected_meaning in rendered
+    assert expected_cause in rendered
+    assert expected_step in rendered
     # The related command line is literal in every language.
     assert "  inferdoctor check vllm --endpoint http://127.0.0.1:8000/v1" in rendered
 
@@ -110,7 +132,7 @@ def test_explain_cli_accepts_language_flag(capsys):
 
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "InferDoctor 说明：CUDA toolkit was not found" in output
+    assert "InferDoctor 说明：未找到 CUDA 工具包" in output
     assert "常见原因：" in output
 
 
@@ -119,7 +141,7 @@ def test_explain_cli_accepts_global_language_flag(capsys):
 
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "InferDoctor 解説: CUDA toolkit was not found" in output
+    assert "InferDoctor 解説: CUDA ツールキットが見つかりません" in output
 
 
 def test_explain_cli_uses_config_language(tmp_path, capsys):
@@ -130,7 +152,7 @@ def test_explain_cli_uses_config_language(tmp_path, capsys):
 
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "InferDoctor 说明：CUDA toolkit was not found" in output
+    assert "InferDoctor 说明：未找到 CUDA 工具包" in output
 
 
 def test_explain_cli_language_flag_overrides_config(tmp_path, capsys):
@@ -150,4 +172,4 @@ def test_explain_cli_language_flag_overrides_config(tmp_path, capsys):
 
     output = capsys.readouterr().out
     assert exit_code == 0
-    assert "InferDoctor 解説: CUDA toolkit was not found" in output
+    assert "InferDoctor 解説: CUDA ツールキットが見つかりません" in output
