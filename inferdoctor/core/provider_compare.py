@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from inferdoctor import __version__
+from inferdoctor.i18n import t
 from inferdoctor.core.openai_compatible import (
     OpenAICompatibleTransportError,
     create_chat_completion,
@@ -726,25 +727,46 @@ def _fmt_status(value: Any) -> str:
     return "UNKNOWN" if value is None else str(value)
 
 
-def render_provider_compare(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_provider_compare(
+    result: Dict[str, Any],
+    output_format: str = "console",
+    language: str = "auto",
+) -> str:
     if output_format == "json":
         return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False)
 
     targets = result.get("targets") or []
     labels = [
-        str((item.get("target") or {}).get("display_name") or "Target")
+        str(
+            (item.get("target") or {}).get("display_name")
+            or t("provider_compare_target_fallback", language)
+        )
         for item in targets
     ]
     width = 24
     lines = [
-        "InferDoctor Provider Compare",
+        t("provider_compare_title", language),
         "=" * 76,
-        "Case: {0}".format((result.get("workload") or {}).get("case_id") or "unknown"),
-        "Status: {0}".format(result.get("status") or "UNKNOWN"),
-        "Same workload: {0}".format((result.get("workload") or {}).get("workload_sha256") or "unknown"),
+        t(
+            "provider_compare_case",
+            language,
+            case_id=(result.get("workload") or {}).get("case_id")
+            or t("provider_compare_unknown", language),
+        ),
+        t(
+            "provider_compare_status",
+            language,
+            status=result.get("status") or "UNKNOWN",
+        ),
+        t(
+            "provider_compare_same_workload",
+            language,
+            workload_sha256=(result.get("workload") or {}).get("workload_sha256")
+            or t("provider_compare_unknown", language),
+        ),
         "",
         "{0:<24}{1}".format(
-            "Evidence",
+            t("provider_compare_evidence", language),
             "".join("{0:<{1}}".format(label[: width - 1], width) for label in labels),
         ),
         "-" * (24 + width * len(labels)),
@@ -756,30 +778,30 @@ def render_provider_compare(result: Dict[str, Any], output_format: str = "consol
             for item in targets
         )
 
-    for label, getter in (
-        ("Endpoint", lambda item: (item.get("target") or {}).get("endpoint")),
-        ("Endpoint category", lambda item: (item.get("target") or {}).get("endpoint_category")),
-        ("Model", lambda item: (item.get("target") or {}).get("model")),
-        ("Connectivity", lambda item: (item.get("checks") or {}).get("connectivity", {}).get("status")),
-        ("Authentication", lambda item: (item.get("checks") or {}).get("authentication", {}).get("status")),
-        ("Model catalog", lambda item: (item.get("checks") or {}).get("model_catalog", {}).get("status")),
-        ("Model access", lambda item: (item.get("checks") or {}).get("model_access", {}).get("status")),
-        ("Generation", lambda item: (item.get("checks") or {}).get("generation", {}).get("status")),
-        ("Required facts", lambda item: ("UNKNOWN" if not (item.get("quality") or {}).get("required_fact_checks", {}).get("evaluable") else "{0}/{1}".format((item.get("quality") or {}).get("required_facts_matched", 0), (item.get("quality") or {}).get("required_facts_total", 0)))),
-        ("Forbidden claims", lambda item: ("UNKNOWN" if not (item.get("quality") or {}).get("forbidden_claim_checks", {}).get("evaluable") else (item.get("quality") or {}).get("forbidden_claims_matched"))),
-        ("Quality", lambda item: (item.get("quality") or {}).get("status")),
-        ("Observed latency", lambda item: ("UNKNOWN" if (item.get("metrics") or {}).get("observed_total_latency_ms") is None else "{0} ms".format((item.get("metrics") or {}).get("observed_total_latency_ms")))),
-        ("TTFT", lambda _item: "UNKNOWN"),
-        ("First broken layer", lambda item: item.get("first_broken_layer") or "none established"),
+    for label_key, getter in (
+        ("provider_compare_row_endpoint", lambda item: (item.get("target") or {}).get("endpoint")),
+        ("provider_compare_row_endpoint_category", lambda item: (item.get("target") or {}).get("endpoint_category")),
+        ("provider_compare_row_model", lambda item: (item.get("target") or {}).get("model")),
+        ("provider_compare_row_connectivity", lambda item: (item.get("checks") or {}).get("connectivity", {}).get("status")),
+        ("provider_compare_row_authentication", lambda item: (item.get("checks") or {}).get("authentication", {}).get("status")),
+        ("provider_compare_row_model_catalog", lambda item: (item.get("checks") or {}).get("model_catalog", {}).get("status")),
+        ("provider_compare_row_model_access", lambda item: (item.get("checks") or {}).get("model_access", {}).get("status")),
+        ("provider_compare_row_generation", lambda item: (item.get("checks") or {}).get("generation", {}).get("status")),
+        ("provider_compare_row_required_facts", lambda item: ("UNKNOWN" if not (item.get("quality") or {}).get("required_fact_checks", {}).get("evaluable") else "{0}/{1}".format((item.get("quality") or {}).get("required_facts_matched", 0), (item.get("quality") or {}).get("required_facts_total", 0)))),
+        ("provider_compare_row_forbidden_claims", lambda item: ("UNKNOWN" if not (item.get("quality") or {}).get("forbidden_claim_checks", {}).get("evaluable") else (item.get("quality") or {}).get("forbidden_claims_matched"))),
+        ("provider_compare_row_quality", lambda item: (item.get("quality") or {}).get("status")),
+        ("provider_compare_row_observed_latency", lambda item: ("UNKNOWN" if (item.get("metrics") or {}).get("observed_total_latency_ms") is None else "{0} ms".format((item.get("metrics") or {}).get("observed_total_latency_ms")))),
+        ("provider_compare_row_ttft", lambda _item: "UNKNOWN"),
+        ("provider_compare_row_first_broken_layer", lambda item: item.get("first_broken_layer") or t("provider_compare_none_established", language)),
     ):
-        lines.append("{0:<24}{1}".format(label, values(getter)))
+        lines.append("{0:<24}{1}".format(t(label_key, language), values(getter)))
 
-    lines.extend(["", "Doctor's evidence:"])
+    lines.extend(["", t("provider_compare_doctors_evidence", language)])
     lines.extend("- {0}".format(item) for item in result.get("observations") or [])
     lines.extend(
         [
             "",
-            "Note: Same-workload deterministic evidence from one bounded run; no winner, score, pricing, or benchmark claim is produced.",
+            t("provider_compare_note", language),
         ]
     )
     return "\n".join(lines)

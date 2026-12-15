@@ -190,22 +190,25 @@ def test_perf_endpoint_markdown_uses_language_flag(smoke, tmp_path):
     assert "パフォーマンス" in output.read_text(encoding="utf-8")
 
 
-def test_provider_compare_still_rejects_language_flag(capsys):
-    with pytest.raises(SystemExit) as exc:
-        main([
-            "--language",
-            "zh",
-            "provider",
-            "compare",
-            "--provider",
-            "orcarouter",
-            "--custom-endpoint",
-            "http://127.0.0.1:8000/v1",
-            "--custom-model",
-            "local-model",
-            "--case",
-            "case.json",
-        ])
+def test_provider_compare_accepts_language_flag(capsys):
+    # provider compare is localized now: the language flag must pass the
+    # language gate and only fail later on the missing case file.
+    exit_code = main([
+        "--language",
+        "zh",
+        "provider",
+        "compare",
+        "--provider",
+        "orcarouter",
+        "--custom-endpoint",
+        "http://127.0.0.1:8000/v1",
+        "--custom-model",
+        "local-model",
+        "--case",
+        "case.json",
+    ])
 
-    assert exc.value.code == 2
-    assert "--language applies only to commands with localized output" in capsys.readouterr().err
+    assert exit_code == 2
+    err = capsys.readouterr().err
+    assert "--language applies only to commands with localized output" not in err
+    assert "inferdoctor:" in err

@@ -7,6 +7,8 @@ import subprocess
 import sys
 from typing import List
 
+from inferdoctor.i18n import t
+
 
 @dataclass(frozen=True)
 class TemplateValidationItem:
@@ -307,60 +309,60 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
     return TemplateSmokeReport(path=root, template_type=template_type, items=items)
 
 
-def render_template_smoke_test(report: TemplateSmokeReport) -> str:
+def render_template_smoke_test(report: TemplateSmokeReport, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Template Smoke Test",
+        t("template_smoke_title", language),
         "=" * 57,
-        "Path: {0}".format(report.path),
-        "Detected template: {0}".format(report.template_type),
-        "Overall status: {0}".format(report.status),
-        "Project Readiness: {0} / 100 (heuristic)".format(report.readiness_score),
+        t("template_validation_path", language, path=report.path),
+        t("template_validation_detected", language, template_type=report.template_type),
+        t("template_validation_overall_status", language, status=report.status),
+        t("template_validation_readiness", language, score=report.readiness_score),
         "",
-        "Safe commands:",
+        t("template_smoke_safe_commands", language),
     ]
     for item in report.items:
         command = _command_display(item.command) if item.command else "n/a"
         lines.append("  {0:<16} {1:<4} {2}".format(item.name, item.status, item.summary))
-        lines.append("    Command: {0}".format(command))
+        lines.append(t("template_smoke_command", language, command=command))
     fixes = [item for item in report.items if item.status in {"WARN", "FAIL"} and item.fix]
-    lines.extend(["", "Top fixes:"])
+    lines.extend(["", t("template_validation_top_fixes", language)])
     if fixes:
         for index, item in enumerate(fixes[:3], start=1):
-            lines.append("  {0}. {1}: {2}".format(index, item.name, item.fix))
+            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=item.fix))
     else:
-        lines.append("  1. No smoke-test fixes needed. Configure .env when you are ready to use a live endpoint.")
+        lines.append(t("template_smoke_no_fixes", language))
     lines.extend([
         "",
-        "Next steps:",
+        t("template_smoke_next_steps", language),
         "  1. Run inferdoctor template validate {0}".format(report.path),
         "  2. Edit .env or config.yaml for your local endpoint.",
         "  3. Run the generated app when your endpoint is ready.",
         "",
-        "Smoke tests are read-only. They do not install dependencies, start services, call endpoints, or run model inference.",
+        t("template_smoke_readonly_note", language),
     ])
     return "\n".join(lines)
 
 
-def render_template_validation(report: TemplateValidationReport) -> str:
+def render_template_validation(report: TemplateValidationReport, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Template Validation",
+        t("template_validation_title", language),
         "=" * 57,
-        "Path: {0}".format(report.path),
-        "Detected template: {0}".format(report.template_type),
-        "Overall status: {0}".format(report.status),
-        "Project Readiness: {0} / 100 (heuristic)".format(report.readiness_score),
+        t("template_validation_path", language, path=report.path),
+        t("template_validation_detected", language, template_type=report.template_type),
+        t("template_validation_overall_status", language, status=report.status),
+        t("template_validation_readiness", language, score=report.readiness_score),
         "",
-        "Checks:",
+        t("template_validation_checks", language),
     ]
     for item in report.items:
         lines.append("  {0:<18} {1:<4} {2}".format(item.name, item.status, item.summary))
     fixes = [item for item in report.items if item.status in {"WARN", "FAIL"} and item.fix]
-    lines.extend(["", "Top fixes:"])
+    lines.extend(["", t("template_validation_top_fixes", language)])
     if fixes:
         for index, item in enumerate(fixes[:3], start=1):
-            lines.append("  {0}. {1}: {2}".format(index, item.name, item.fix))
+            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=item.fix))
     else:
-        lines.append("  1. No fixes needed. Configure .env if you want to use a different local endpoint.")
+        lines.append(t("template_validation_no_fixes", language))
     if report.template_type in {"customer-service", "restaurant-ordering"}:
         next_commands = [
             "python app.py --dry-run",
@@ -378,13 +380,13 @@ def render_template_validation(report: TemplateValidationReport) -> str:
         next_commands = ["inferdoctor template list"]
     lines.extend([
         "",
-        "Next commands to try:",
+        t("template_validation_next_commands", language),
         "  cd {0}".format(report.path),
     ])
     lines.extend("  {0}".format(command) for command in next_commands)
     lines.extend([
         "",
-        "Supported layouts: customer-service, restaurant-ordering, local-doc-qa.",
-        "This validation is read-only. It does not install dependencies, call endpoints, or run inference.",
+        t("template_validation_supported_layouts", language),
+        t("template_validation_readonly_note", language),
     ])
     return "\n".join(lines)

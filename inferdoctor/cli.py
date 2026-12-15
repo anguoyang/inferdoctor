@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -406,6 +406,8 @@ def _parser() -> argparse.ArgumentParser:
         default="console",
     )
     provider_compare.add_argument("--output")
+    provider_compare.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(provider_compare)
 
     model = subparsers.add_parser(
         "model",
@@ -1415,6 +1417,8 @@ def _parser() -> argparse.ArgumentParser:
         "path",
         help="Generated template project directory to validate",
     )
+    template_validate.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(template_validate)
     template_smoke = template_subparsers.add_parser(
         "smoke-test",
         help="Run safe dry-run checks for a generated starter project",
@@ -1434,6 +1438,8 @@ def _parser() -> argparse.ArgumentParser:
         default=5.0,
         help="Per-command timeout in seconds",
     )
+    template_smoke.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(template_smoke)
 
     template_compose = template_subparsers.add_parser(
         "compose",
@@ -1526,7 +1532,9 @@ def _language_supported(args) -> bool:
     if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init", "capacity", "recommend"):
         return True
     if args.command == "provider":
-        return getattr(args, "provider_command", None) in ("list", "show", "check")
+        return getattr(args, "provider_command", None) in ("list", "show", "check", "compare")
+    if args.command == "template":
+        return getattr(args, "template_command", None) in ("validate", "smoke-test")
     if args.command == "model":
         return getattr(args, "model_command", None) == "fit"
     if args.command == "rag":
@@ -1556,7 +1564,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test); "
             "other commands may remain English"
         )
 
@@ -1604,7 +1612,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     allow_public=args.allow_public,
                 )
                 _emit_output(
-                    render_provider_compare(result, args.format),
+                    render_provider_compare(result, args.format, language),
                     args.output,
                 )
                 return 1 if result.get("status") == "FAIL" else 0
@@ -2518,9 +2526,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 written = create_template_project(args.template, args.output)
                 print(render_template_create_summary(args.template, args.output, written))
             elif args.template_command == "validate":
-                print(render_template_validation(validate_template_project(args.path)))
+                template_config = _load(getattr(args, "config", None))
+                language = getattr(args, "language", None) or template_config.language
+                print(render_template_validation(validate_template_project(args.path), language))
             elif args.template_command == "smoke-test":
-                print(render_template_smoke_test(smoke_test_template_project(args.path, timeout=args.timeout)))
+                template_config = _load(getattr(args, "config", None))
+                language = getattr(args, "language", None) or template_config.language
+                print(render_template_smoke_test(smoke_test_template_project(args.path, timeout=args.timeout), language))
             elif args.template_command == "compose":
                 written = create_compose_project(args.template, args.output)
                 print(render_compose_create_summary(args.template, args.output, written))
