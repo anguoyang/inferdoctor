@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -1107,8 +1107,12 @@ def _parser() -> argparse.ArgumentParser:
     dify_selfhost_subparsers = dify_selfhost.add_subparsers(dest="dify_selfhost_command", required=True)
     dify_selfhost_preflight = dify_selfhost_subparsers.add_parser("preflight", help="Check host, Docker, Compose, and service readiness without starting anything")
     add_dify_compose_options(dify_selfhost_preflight)
+    dify_selfhost_preflight.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_selfhost_preflight)
     dify_selfhost_inspect = dify_selfhost_subparsers.add_parser("inspect", help="Inspect an existing selected Dify Compose deployment read-only")
     add_dify_compose_options(dify_selfhost_inspect)
+    dify_selfhost_inspect.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_selfhost_inspect)
     dify_selfhost_inspect.add_argument("--since", default="10m", help="Bounded log window for --details, for example 10m")
     dify_selfhost_inspect.add_argument("--services", help="Comma-separated service names or roles to inspect")
     dify_selfhost_inspect.add_argument("--details", action="store_true", help="Collect bounded redacted log signatures for failed or selected services")
@@ -1128,6 +1132,8 @@ def _parser() -> argparse.ArgumentParser:
     dify_connectivity_check.add_argument("--allow-non-local", action="store_true", help="Allow a bounded probe to a LAN/private endpoint you control")
     dify_connectivity_check.add_argument("--allow-public", action="store_true", help="Allow a bounded probe to an explicitly supplied public endpoint")
     dify_connectivity_check.add_argument("--details", action="store_true", help="Attempt bounded read-only probes from detected containers")
+    dify_connectivity_check.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_connectivity_check)
 
     dify_evidence = dify_subparsers.add_parser("evidence", help="Collect and explain bounded redacted Dify evidence bundles")
     dify_evidence_subparsers = dify_evidence.add_subparsers(dest="dify_evidence_command", required=True)
@@ -1136,10 +1142,14 @@ def _parser() -> argparse.ArgumentParser:
     dify_evidence_collect.add_argument("--since", default="10m")
     dify_evidence_collect.add_argument("--services", help="Comma-separated service names or roles")
     dify_evidence_collect.add_argument("--details", action="store_true", help="Collect bounded redacted log signatures")
+    dify_evidence_collect.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_evidence_collect)
     dify_evidence_explain = dify_evidence_subparsers.add_parser("explain", help="Explain a saved Dify evidence bundle")
     dify_evidence_explain.add_argument("bundle", help="Evidence bundle JSON path")
     dify_evidence_explain.add_argument("--format", choices=("console", "json", "markdown"), default="console")
     dify_evidence_explain.add_argument("--output", help="Write output to this file")
+    dify_evidence_explain.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_evidence_explain)
 
     report = subparsers.add_parser(
         "report",
@@ -1559,6 +1569,12 @@ def _language_supported(args) -> bool:
         return getattr(args, "optimize_command", None) in ("plan", "endpoint", "rag")
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
+    if args.command == "dify":
+        if getattr(args, "dify_command", None) in ("selfhost", "evidence"):
+            return True
+        if getattr(args, "dify_command", None) == "connectivity":
+            return getattr(args, "dify_connectivity_command", None) == "check"
+        return False
     return False
 
 
@@ -1584,7 +1600,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain); "
             "other commands may remain English"
         )
 
@@ -2397,30 +2413,31 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     else 0
                 )
 
+            reliability_language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
             if args.dify_command == "selfhost":
                 if args.dify_selfhost_command == "preflight":
                     result = run_dify_selfhost_preflight(compose_file=args.compose_file, project_directory=args.project_directory, project_name=args.project_name)
-                    _emit_output(render_reliability_report(result, args.format), args.output)
+                    _emit_output(render_reliability_report(result, args.format, reliability_language), args.output)
                     return 1 if result.get("status") == "BLOCKED" else 0
                 if args.dify_selfhost_command == "inspect":
                     services = args.services.split(",") if args.services else None
                     result = run_dify_selfhost_inspect(compose_file=args.compose_file, project_directory=args.project_directory, project_name=args.project_name, since=args.since, services=services, details=args.details)
-                    _emit_output(render_reliability_report(result, args.format), args.output)
+                    _emit_output(render_reliability_report(result, args.format, reliability_language), args.output)
                     return 1 if result.get("status") == "BLOCKED" else 0
             if args.dify_command == "connectivity" and args.dify_connectivity_command == "check":
                 services = args.services.split(",") if args.services else None
                 result = run_dify_connectivity_check(endpoint=args.endpoint, runtime=args.runtime, role=args.role, compose_file=args.compose_file, project_directory=args.project_directory, project_name=args.project_name, services=services, path=args.path, through_dify=args.through_dify, app_api_base=args.app_api_base, app_key_env=args.app_key_env, allow_non_local=args.allow_non_local, allow_public=args.allow_public, details=args.details)
-                _emit_output(render_reliability_report(result, args.format), args.output)
+                _emit_output(render_reliability_report(result, args.format, reliability_language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if args.dify_command == "evidence":
                 if args.dify_evidence_command == "collect":
                     services = args.services.split(",") if args.services else None
                     result = run_dify_evidence_collect(compose_file=args.compose_file, project_directory=args.project_directory, project_name=args.project_name, since=args.since, services=services, details=args.details)
-                    _emit_output(render_reliability_report(result, args.format), args.output)
+                    _emit_output(render_reliability_report(result, args.format, reliability_language), args.output)
                     return 0
                 if args.dify_evidence_command == "explain":
                     result = run_dify_evidence_explain(args.bundle)
-                    _emit_output(render_reliability_report(result, args.format), args.output)
+                    _emit_output(render_reliability_report(result, args.format, reliability_language), args.output)
                     return 0
         except (DifyError, KeyError, OSError, json.JSONDecodeError) as exc:
             print("inferdoctor: {0}".format(exc), file=sys.stderr)

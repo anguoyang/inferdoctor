@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from inferdoctor import __version__
 from inferdoctor.core.dify import redact_secret_text
+from inferdoctor.i18n import t
 from inferdoctor.core.endpoint_safety import classify_endpoint, redact_endpoint
 
 DIFY_EVIDENCE_SCHEMA_VERSION = "inferdoctor.dify.evidence.v1"
@@ -642,71 +643,76 @@ def run_dify_evidence_explain(bundle_or_path: str | Dict[str, Any]) -> Dict[str,
     return {"schema_version": DIFY_EVIDENCE_EXPLAIN_SCHEMA_VERSION, "timestamp": utc_now(), "inferdoctor_version": __version__, "source_schema_version": bundle.get("schema_version"), "evidence_count": len(evidence), "component_counts": components, "error_signature_counts": signatures, "root_cause_candidates": diagnose_root_causes(evidence), "first_failures": [item for item in evidence if item.get("status") == "fail"][:5], "limitations": ["This is correlation guidance, not proof of root cause unless marked proven."]}
 
 
-def render_reliability_report(report: Dict[str, Any], output_format: str = "console") -> str:
+def render_reliability_report(report: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (titles, field labels, section
+    # headings) is localized. The report dict is a cross-run exchange
+    # format, so the JSON rendering and every data-layer string inside the
+    # report (findings, candidates, limitations) stay language-neutral in
+    # every language.
     if output_format == "json":
         return json.dumps(report, indent=2, sort_keys=True)
     if output_format == "markdown":
-        return _render_markdown(report)
-    return _render_console(report)
+        return _render_markdown(report, language)
+    return _render_console(report, language)
 
 
-def _title_for_schema(schema: str) -> str:
+def _title_for_schema(schema: str, language: str = "auto") -> str:
     if "preflight" in schema:
-        return "Dify Self-Host Preflight"
+        return t("dify_reliability_title_preflight", language)
     if "inspect" in schema:
-        return "Dify Self-Host Inspect"
+        return t("dify_reliability_title_inspect", language)
     if "connectivity" in schema:
-        return "Dify Model Connectivity Doctor"
+        return t("dify_reliability_title_connectivity", language)
     if "explain" in schema:
-        return "Dify Evidence Explanation"
+        return t("dify_reliability_title_explain", language)
     if "bundle" in schema:
-        return "Dify Evidence Bundle"
-    return "Dify Reliability Report"
+        return t("dify_reliability_title_bundle", language)
+    return t("dify_reliability_title_generic", language)
 
 
-def _render_console(report: Dict[str, Any]) -> str:
-    title = _title_for_schema(str(report.get("schema_version", "")))
+def _render_console(report: Dict[str, Any], language: str = "auto") -> str:
+    title = _title_for_schema(str(report.get("schema_version", "")), language)
     lines = [title, "=" * min(len(title), 72)]
-    for key, label in (("status", "Status"), ("compose_file", "Compose"), ("endpoint", "Endpoint"), ("role", "Role")):
+    for key, label_key in (("status", "dify_reliability_status"), ("compose_file", "dify_reliability_compose"), ("endpoint", "dify_reliability_endpoint"), ("role", "dify_reliability_role")):
         if report.get(key):
-            lines.append(f"{label}: {report.get(key)}")
+            lines.append(f"{t(label_key, language)}: {report.get(key)}")
     candidates = report.get("root_cause_candidates") or []
     if candidates:
         top = candidates[0]
-        lines.extend(["", f"Likely blocker: {top.get('candidate')}", f"Confidence: {top.get('confidence')}", f"Next: {top.get('safe_next_check')}"])
+        lines.extend(["", f"{t('dify_reliability_likely_blocker', language)}: {top.get('candidate')}", f"{t('dify_reliability_confidence', language)}: {top.get('confidence')}", f"{t('dify_reliability_next', language)}: {top.get('safe_next_check')}"])
     findings = report.get("findings") or report.get("evidence") or []
     if findings:
-        lines.extend(["", "Findings:"])
+        lines.extend(["", t("dify_reliability_findings", language)])
         for item in findings[:12]:
             lines.append(f"- {str(item.get('status', 'unknown')).upper()} {item.get('component_role') or item.get('component')}: {item.get('summary')}")
         if len(findings) > 12:
-            lines.append(f"- ... {len(findings) - 12} more findings omitted; use --format json --output report.json for details.")
+            lines.append("- " + t("dify_reliability_more_findings", language, count=len(findings) - 12))
     if report.get("limitations"):
-        lines.extend(["", "Limits: " + " ".join(str(item) for item in report.get("limitations", [])[:2])])
+        lines.extend(["", t("dify_reliability_limits", language) + ": " + " ".join(str(item) for item in report.get("limitations", [])[:2])])
     return "\n".join(lines)
 
 
-def _render_markdown(report: Dict[str, Any]) -> str:
-    title = _title_for_schema(str(report.get("schema_version", "")))
-    lines = [f"# {title}", "", f"- Schema: `{report.get('schema_version')}`", f"- Generated: `{report.get('timestamp')}`", f"- InferDoctor: `{report.get('inferdoctor_version')}`"]
+def _render_markdown(report: Dict[str, Any], language: str = "auto") -> str:
+    title = _title_for_schema(str(report.get("schema_version", "")), language)
+    lines = [f"# {title}", "", f"- {t('dify_reliability_schema', language)}: `{report.get('schema_version')}`", f"- {t('dify_reliability_generated', language)}: `{report.get('timestamp')}`", f"- {t('dify_reliability_inferdoctor', language)}: `{report.get('inferdoctor_version')}`"]
     if report.get("status"):
-        lines.append(f"- Status: **{report.get('status')}**")
+        lines.append(f"- {t('dify_reliability_status', language)}: **{report.get('status')}**")
     if report.get("compose_file"):
-        lines.append(f"- Compose: `{report.get('compose_file')}`")
+        lines.append(f"- {t('dify_reliability_compose', language)}: `{report.get('compose_file')}`")
     if report.get("endpoint"):
-        lines.append(f"- Endpoint: `{report.get('endpoint')}`")
+        lines.append(f"- {t('dify_reliability_endpoint', language)}: `{report.get('endpoint')}`")
     candidates = report.get("root_cause_candidates") or []
     if candidates:
-        lines.extend(["", "## Root-Cause Candidates", ""])
+        lines.extend(["", f"## {t('dify_reliability_root_cause_candidates', language)}", ""])
         for item in candidates:
-            lines.append(f"- **{item.get('candidate')}** ({item.get('confidence')}): {item.get('evidence')} Next: `{item.get('safe_next_check')}`")
+            lines.append(f"- **{item.get('candidate')}** ({item.get('confidence')}): {item.get('evidence')} {t('dify_reliability_next', language)}: `{item.get('safe_next_check')}`")
     findings = report.get("findings") or report.get("evidence") or []
     if findings:
-        lines.extend(["", "## Findings", ""])
+        lines.extend(["", f"## {t('dify_reliability_findings_heading', language)}", ""])
         for item in findings[:40]:
             lines.append(f"- `{item.get('status')}` `{item.get('component_role')}`: {item.get('summary')}")
     if report.get("limitations"):
-        lines.extend(["", "## Limitations", ""])
+        lines.extend(["", f"## {t('dify_reliability_limitations', language)}", ""])
         lines.extend(f"- {item}" for item in report.get("limitations", []))
     return "\n".join(lines)
 
