@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -518,6 +518,8 @@ def _parser() -> argparse.ArgumentParser:
     optimize_plan.add_argument("--profile", choices=profile_names(), help="Application experience profile for optimization priorities")
     optimize_plan.add_argument("--format", choices=("console", "json", "markdown"), default="console", help="Output format")
     optimize_plan.add_argument("--output", help="Write plan output to this file")
+    optimize_plan.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(optimize_plan)
 
     perf = subparsers.add_parser(
         "perf",
@@ -1322,6 +1324,8 @@ def _parser() -> argparse.ArgumentParser:
         help="Hardware source; currently auto only",
     )
     stack_plan.add_argument("--vram", type=_positive_float, help="Override detected VRAM in GiB")
+    stack_plan.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(stack_plan)
     stack_bootstrap = stack_subparsers.add_parser(
         "bootstrap",
         help="Show a dry-run bootstrap plan for a local AI app",
@@ -1351,6 +1355,8 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Required safety flag; only print the plan and do not execute it",
     )
+    stack_bootstrap.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(stack_bootstrap)
 
     template = subparsers.add_parser(
         "template",
@@ -1539,6 +1545,10 @@ def _language_supported(args) -> bool:
         return getattr(args, "model_command", None) == "fit"
     if args.command == "rag":
         return getattr(args, "rag_command", None) == "gate"
+    if args.command == "optimize":
+        return getattr(args, "optimize_command", None) == "plan"
+    if args.command == "stack":
+        return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     return False
 
 
@@ -1564,7 +1574,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, and template validate/smoke-test); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test); "
             "other commands may remain English"
         )
 
@@ -1703,7 +1713,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             except ValueError as exc:
                 print("inferdoctor: {0}".format(exc), file=sys.stderr)
                 return 2
-            _emit_output(render_optimization_plan(plan, args.format), args.output)
+            plan_config = _load(getattr(args, "config", None))
+            language = getattr(args, "language", None) or plan_config.language
+            _emit_output(render_optimization_plan(plan, args.format, language), args.output)
             return 0
 
     if args.command == "perf":
@@ -2473,6 +2485,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         )
         return 0
     if args.command == "stack":
+        stack_config = _load(getattr(args, "config", None))
+        stack_language = getattr(args, "language", None) or stack_config.language
         if args.stack_command == "plan":
             print(
                 render_stack_plan(
@@ -2481,7 +2495,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         preference=args.preference,
                         hardware=args.hardware,
                         vram_gib=args.vram,
-                    )
+                    ),
+                    stack_language,
                 )
             )
             return 0
@@ -2495,7 +2510,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                             hardware=args.hardware,
                             vram_gib=args.vram,
                             output_dir=args.output,
-                        )
+                        ),
+                        stack_language,
                     )
                 )
                 return 0
@@ -2508,7 +2524,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                             hardware=args.hardware,
                             vram_gib=args.vram,
                             output_dir=args.output,
-                        )
+                        ),
+                        stack_language,
                     )
                 )
                 return 0

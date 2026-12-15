@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from inferdoctor.core.recommendations import StackRecommendation, recommend_stack
 from inferdoctor.core.templates import create_template_project
+from inferdoctor.i18n import t
 
 
 @dataclass(frozen=True)
@@ -103,38 +104,38 @@ def build_stack_plan(
     )
 
 
-def render_stack_plan(plan: LocalAIStackPlan) -> str:
+def render_stack_plan(plan: LocalAIStackPlan, language: str = "auto") -> str:
     rec = plan.recommendation
-    vram = "unknown" if rec.vram_gib is None else "{0:g} GiB".format(rec.vram_gib)
+    vram = t("stack_plan_vram_unknown", language) if rec.vram_gib is None else "{0:g} GiB".format(rec.vram_gib)
     lines = [
-        "InferDoctor Local AI Stack Plan",
+        t("stack_plan_title", language),
         "=" * 57,
-        "Goal: {0}".format(rec.goal),
-        "Preference: {0}".format(rec.preference),
-        "Hardware: {0}".format(rec.hardware),
-        "VRAM: {0}".format(vram),
+        t("stack_plan_goal", language, goal=rec.goal),
+        t("stack_plan_preference", language, preference=rec.preference),
+        t("stack_plan_hardware", language, hardware=rec.hardware),
+        t("stack_plan_vram", language, vram=vram),
         "",
-        "Recommended path:",
-        "  Runtime: {0}".format(rec.runtime),
-        "  Model size class: {0}".format(rec.model_size_class),
-        "  Starter template: {0}".format(rec.template),
-        "  Why: {0}".format(rec.why),
+        t("stack_plan_recommended_path", language),
+        t("stack_plan_runtime", language, runtime=rec.runtime),
+        t("stack_plan_model_size_class", language, model_size_class=rec.model_size_class),
+        t("stack_plan_template", language, template=rec.template),
+        t("stack_plan_why", language, why=rec.why),
         "",
-        "Use-case fit:",
+        t("stack_plan_use_case_fit", language),
     ]
     lines.extend("  - {0}".format(item) for item in rec.use_case_guidance)
     lines.extend([
         "",
-        "Required components:",
+        t("stack_plan_required_components", language),
     ])
     lines.extend("  - {0}".format(component) for component in plan.required_components)
-    lines.extend(["", "Optional components:"])
+    lines.extend(["", t("stack_plan_optional_components", language)])
     lines.extend("  - {0}".format(component) for component in plan.optional_components)
-    lines.extend(["", "Step-by-step next actions:"])
+    lines.extend(["", t("stack_plan_next_actions", language)])
     lines.extend("  {0}. {1}".format(index, step) for index, step in enumerate(plan.steps, start=1))
-    lines.extend(["", "Commands to run:"])
+    lines.extend(["", t("stack_plan_commands", language)])
     lines.extend("  {0}".format(command) for command in plan.commands)
-    lines.extend(["", "Warnings and caveats:"])
+    lines.extend(["", t("stack_plan_warnings", language)])
     lines.extend("  - {0}".format(warning) for warning in plan.warnings)
     return "\n".join(lines)
 
@@ -190,30 +191,30 @@ def build_stack_bootstrap_plan(
     )
 
 
-def render_stack_bootstrap_plan(plan: StackBootstrapPlan) -> str:
+def render_stack_bootstrap_plan(plan: StackBootstrapPlan, language: str = "auto") -> str:
     rec = plan.recommendation
     lines = [
-        "InferDoctor Stack Bootstrap Plan (Dry Run)",
+        t("stack_bootstrap_title", language),
         "=" * 57,
-        "Goal: {0}".format(rec.goal),
-        "Preference: {0}".format(rec.preference),
-        "Recommended runtime: {0}".format(rec.runtime),
-        "Recommended template: {0}".format(rec.template),
-        "Generated project path: {0}".format(plan.project_path),
-        "Model size class: {0}".format(rec.model_size_class),
+        t("stack_plan_goal", language, goal=rec.goal),
+        t("stack_plan_preference", language, preference=rec.preference),
+        t("stack_bootstrap_recommended_runtime", language, runtime=rec.runtime),
+        t("stack_bootstrap_recommended_template", language, template=rec.template),
+        t("stack_bootstrap_project_path", language, path=plan.project_path),
+        t("stack_bootstrap_model_size_class", language, model_size_class=rec.model_size_class),
         "",
-        "Commands that would be run by a careful beginner:",
+        t("stack_bootstrap_commands", language),
     ]
     lines.extend("  {0}. {1}".format(index, command) for index, command in enumerate(plan.commands, start=1))
-    lines.extend(["", "What is safe in this dry run:"])
+    lines.extend(["", t("stack_bootstrap_safe", language)])
     lines.extend("  - {0}".format(item) for item in plan.safe_actions)
-    lines.extend(["", "Requires explicit user approval:"])
+    lines.extend(["", t("stack_bootstrap_requires_approval", language)])
     lines.extend("  - {0}".format(item) for item in plan.requires_approval)
-    lines.extend(["", "InferDoctor will not do automatically:"])
+    lines.extend(["", t("stack_bootstrap_will_not_do", language)])
     lines.extend("  - {0}".format(item) for item in plan.will_not_do)
     lines.extend([
         "",
-        "Next command to actually create files:",
+        t("stack_bootstrap_next_command", language),
         "  inferdoctor template create {0} --output {1}".format(rec.template, plan.project_path),
     ])
     return "\n".join(lines)
@@ -313,7 +314,8 @@ def create_stack_bootstrap_project(
     root = Path(output_dir).expanduser()
     written = create_template_project(plan.recommendation.template, str(root))
     extra_files = {
-        "bootstrap_plan.md": render_stack_bootstrap_plan(plan),
+        # Generated project files stay English; only console rendering is localized.
+        "bootstrap_plan.md": render_stack_bootstrap_plan(plan, "en"),
         "next_steps.md": _next_steps(plan),
         "config_summary.yaml": _config_summary(plan),
     }
@@ -330,23 +332,23 @@ def create_stack_bootstrap_project(
     return StackBootstrapFiles(recommendation=plan.recommendation, output_dir=output_dir, written=written)
 
 
-def render_stack_bootstrap_files(result: StackBootstrapFiles) -> str:
+def render_stack_bootstrap_files(result: StackBootstrapFiles, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Stack Bootstrap Files Created",
+        t("stack_files_title", language),
         "=" * 57,
-        "Goal: {0}".format(result.recommendation.goal),
-        "Template: {0}".format(result.recommendation.template),
-        "Output directory: {0}".format(result.output_dir),
+        t("stack_plan_goal", language, goal=result.recommendation.goal),
+        t("stack_files_template", language, template=result.recommendation.template),
+        t("stack_files_output_dir", language, output_dir=result.output_dir),
         "",
-        "Generated files:",
+        t("stack_files_generated", language),
     ]
     lines.extend("  - {0}".format(path) for path in result.written)
     lines.extend([
         "",
-        "Safety:",
-        "  Files were generated only. No dependencies were installed, no services were started, and no endpoints were called.",
+        t("stack_files_safety", language),
+        t("stack_files_safety_note", language),
         "",
-        "Next commands:",
+        t("stack_files_next_commands", language),
         "  cd {0}".format(result.output_dir),
         "  inferdoctor template validate .",
         "  inferdoctor template smoke-test .",

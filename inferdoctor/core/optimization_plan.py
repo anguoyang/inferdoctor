@@ -8,6 +8,7 @@ from inferdoctor.core.experience import get_profile, profile_summary
 
 from inferdoctor.core.perf_baseline import load_report_or_baseline
 from inferdoctor.core.perf_compare import compare_performance_files
+from inferdoctor.i18n import t
 
 PLAN_SCHEMA_VERSION = "inferdoctor.optimize.plan.v1"
 
@@ -202,73 +203,98 @@ def render_plan_json(plan: Dict[str, Any]) -> str:
     return json.dumps(plan, indent=2, sort_keys=True)
 
 
-def _render_action(action: Dict[str, str]) -> List[str]:
+_PRIORITY_ORDER = ("Do now", "Test next", "Consider later", "Not enough evidence")
+
+_PRIORITY_KEYS = {
+    "Do now": "opt_plan_priority_do_now",
+    "Test next": "opt_plan_priority_test_next",
+    "Consider later": "opt_plan_priority_consider_later",
+    "Not enough evidence": "opt_plan_priority_not_enough_evidence",
+}
+
+_MARKDOWN_PRIORITY_KEYS = {
+    "Do now": "opt_plan_markdown_priority_do_now",
+    "Test next": "opt_plan_markdown_priority_test_next",
+    "Consider later": "opt_plan_markdown_priority_consider_later",
+    "Not enough evidence": "opt_plan_markdown_priority_not_enough_evidence",
+}
+
+
+def _render_action(action: Dict[str, str], language: str = "auto") -> List[str]:
     return [
-        "- Evidence: {0}".format(action.get("evidence_level", "Possible")),
-        "  Observation: {0}".format(action["observation"]),
-        "  Action: {0}".format(action["action"]),
-        "  Verify: {0}".format(action["verify"]),
-        "  Expected impact: {0}".format(action["expected_impact"]),
-        "  Limitation: {0}".format(action["limitation"]),
+        t("opt_plan_evidence", language, level=action.get("evidence_level", "Possible")),
+        t("opt_plan_observation", language, observation=action["observation"]),
+        t("opt_plan_action", language, action=action["action"]),
+        t("opt_plan_verify", language, verify=action["verify"]),
+        t("opt_plan_expected_impact", language, impact=action["expected_impact"]),
+        t("opt_plan_limitation", language, limitation=action["limitation"]),
     ]
 
 
-def render_plan_console(plan: Dict[str, Any]) -> str:
+def _vram_text(plan: Dict[str, Any], language: str) -> str:
+    if plan.get("vram_gib") is not None:
+        return "{0:g} GiB".format(plan["vram_gib"])
+    return t("opt_plan_not_specified", language)
+
+
+def render_plan_console(plan: Dict[str, Any], language: str = "auto") -> str:
+    not_specified = t("opt_plan_not_specified", language)
     lines = [
-        "InferDoctor Optimization Plan",
+        t("opt_plan_title", language),
         "=" * 57,
-        "Goal: {0}".format(plan.get("goal") or "not specified"),
-        "Runtime: {0}".format(plan.get("runtime") or "not specified"),
-        "Model size: {0}".format(plan.get("model_size") or "not specified"),
-        "VRAM: {0}".format("{0:g} GiB".format(plan["vram_gib"]) if plan.get("vram_gib") is not None else "not specified"),
+        t("opt_plan_goal", language, goal=plan.get("goal") or not_specified),
+        t("opt_plan_runtime", language, runtime=plan.get("runtime") or not_specified),
+        t("opt_plan_model_size", language, model_size=plan.get("model_size") or not_specified),
+        t("opt_plan_vram", language, vram=_vram_text(plan, language)),
         "",
-        "Observations:",
+        t("opt_plan_observations", language),
     ]
     lines.extend("- {0}".format(item) for item in plan.get("observations", []))
     by_priority: Dict[str, List[Dict[str, str]]] = {}
     for action in plan.get("actions", []):
         by_priority.setdefault(action["priority"], []).append(action)
-    for priority in ("Do now", "Test next", "Consider later", "Not enough evidence"):
+    for priority in _PRIORITY_ORDER:
         if priority not in by_priority:
             continue
-        lines.extend(["", priority + ":"])
+        lines.extend(["", t(_PRIORITY_KEYS[priority], language)])
         for action in by_priority[priority]:
-            lines.extend(_render_action(action))
-    lines.extend(["", "Limitations:"])
+            lines.extend(_render_action(action, language))
+    lines.extend(["", t("opt_plan_limitations", language)])
     lines.extend("- {0}".format(item) for item in plan.get("limitations", []))
     return "\n".join(lines)
 
 
-def render_plan_markdown(plan: Dict[str, Any]) -> str:
+def render_plan_markdown(plan: Dict[str, Any], language: str = "auto") -> str:
+    not_specified = t("opt_plan_not_specified", language)
     lines = [
-        "# InferDoctor Optimization Plan",
+        t("opt_plan_markdown_title", language),
         "",
-        "- Goal: `{0}`".format(plan.get("goal") or "not specified"),
-        "- Runtime: `{0}`".format(plan.get("runtime") or "not specified"),
-        "- Model size: `{0}`".format(plan.get("model_size") or "not specified"),
-        "- VRAM: `{0}`".format("{0:g} GiB".format(plan["vram_gib"]) if plan.get("vram_gib") is not None else "not specified"),
+        t("opt_plan_markdown_goal", language, goal=plan.get("goal") or not_specified),
+        t("opt_plan_markdown_runtime", language, runtime=plan.get("runtime") or not_specified),
+        t("opt_plan_markdown_model_size", language, model_size=plan.get("model_size") or not_specified),
+        t("opt_plan_markdown_vram", language, vram=_vram_text(plan, language)),
         "",
-        "## Observations",
+        t("opt_plan_markdown_observations", language),
         "",
     ]
     lines.extend("- {0}".format(item) for item in plan.get("observations", []))
     by_priority: Dict[str, List[Dict[str, str]]] = {}
     for action in plan.get("actions", []):
         by_priority.setdefault(action["priority"], []).append(action)
-    for priority in ("Do now", "Test next", "Consider later", "Not enough evidence"):
+    for priority in _PRIORITY_ORDER:
         if priority not in by_priority:
             continue
-        lines.extend(["", "## " + priority, ""])
+        lines.extend(["", t(_MARKDOWN_PRIORITY_KEYS[priority], language), ""])
         for action in by_priority[priority]:
-            lines.extend(_render_action(action))
-    lines.extend(["", "## Limitations", ""])
+            lines.extend(_render_action(action, language))
+    lines.extend(["", t("opt_plan_markdown_limitations", language), ""])
     lines.extend("- {0}".format(item) for item in plan.get("limitations", []))
     return "\n".join(lines)
 
 
-def render_optimization_plan(plan: Dict[str, Any], output_format: str = "console") -> str:
+def render_optimization_plan(plan: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
     if output_format == "json":
         return render_plan_json(plan)
     if output_format == "markdown":
-        return render_plan_markdown(plan)
-    return render_plan_console(plan)
+        return render_plan_markdown(plan, language)
+    return render_plan_console(plan, language)
