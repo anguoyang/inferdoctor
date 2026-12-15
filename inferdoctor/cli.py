@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -639,6 +639,8 @@ def _parser() -> argparse.ArgumentParser:
         epilog="Example: inferdoctor experience profile customer-service",
     )
     experience_profile.add_argument("name", choices=profile_names(), help="Experience profile name")
+    experience_profile.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(experience_profile)
 
 
     dify = subparsers.add_parser(
@@ -1178,6 +1180,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=explain_topics(),
         help="Troubleshooting topic to explain",
     )
+    explain.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(explain)
 
     recommend = subparsers.add_parser(
         "recommend",
@@ -1535,8 +1539,10 @@ def _render_perf_output(result, output_format: str, language: str = "auto") -> s
 
 
 def _language_supported(args) -> bool:
-    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init", "capacity", "recommend"):
+    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init", "capacity", "recommend", "explain"):
         return True
+    if args.command == "experience":
+        return getattr(args, "experience_command", None) == "profile"
     if args.command == "provider":
         return getattr(args, "provider_command", None) in ("list", "show", "check", "compare")
     if args.command == "template":
@@ -1574,12 +1580,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, and template validate/smoke-test); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan, stack plan/bootstrap, template validate/smoke-test, experience profile, and explain); "
             "other commands may remain English"
         )
 
     if args.command == "explain":
-        print(render_explanation(args.topic))
+        explain_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or explain_config.language
+        print(render_explanation(args.topic, language))
         return 0
     if args.command == "provider":
         provider_config = _load(getattr(args, "config", None))
@@ -1651,7 +1659,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 2
     if args.command == "experience":
         if args.experience_command == "profile":
-            print(render_experience_profile(get_profile(args.name)))
+            experience_config = _load(getattr(args, "config", None))
+            language = getattr(args, "language", None) or experience_config.language
+            print(render_experience_profile(get_profile(args.name), language))
             return 0
     if args.command == "optimize":
         if args.optimize_command == "endpoint":

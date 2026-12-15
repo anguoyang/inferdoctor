@@ -5,6 +5,7 @@ from typing import Dict, Iterable, List, Optional
 
 from inferdoctor.core.optimize import OptimizationReport
 from inferdoctor.core.perf import PerfResult
+from inferdoctor.i18n import t
 
 
 @dataclass(frozen=True)
@@ -122,28 +123,28 @@ def get_profile(name: Optional[str]) -> Optional[ExperienceProfile]:
     return PROFILES[name]
 
 
-def render_profile(profile: ExperienceProfile) -> str:
+def render_profile(profile: ExperienceProfile, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Experience Profile",
+        t("experience_title", language),
         "=" * 57,
-        "Name: {0}".format(profile.name),
-        "Title: {0}".format(profile.title),
-        "Description: {0}".format(profile.description),
+        t("experience_name", language, name=profile.name),
+        t("experience_profile_title", language, title=profile.title),
+        t("experience_description", language, description=profile.description),
         "",
-        "What matters most:",
+        t("experience_what_matters", language),
     ]
     lines.extend("- {0}".format(item) for item in profile.what_matters)
-    lines.extend(["", "Heuristic ranges:"])
+    lines.extend(["", t("experience_heuristic_ranges", language)])
     lines.extend("- {0}".format(item) for item in profile.heuristic_ranges)
-    lines.extend(["", "Recommended progress feedback:"])
+    lines.extend(["", t("experience_progress_feedback", language)])
     lines.extend("- {0}".format(item) for item in profile.progress_feedback)
-    lines.extend(["", "Relevant templates:"])
+    lines.extend(["", t("experience_templates", language)])
     lines.extend("- {0}".format(item) for item in profile.templates)
-    lines.extend(["", "Relevant InferDoctor commands:"])
+    lines.extend(["", t("experience_commands", language)])
     lines.extend("- {0}".format(item) for item in profile.checks)
-    lines.extend(["", "Caveats:"])
+    lines.extend(["", t("experience_caveats", language)])
     lines.extend("- {0}".format(item) for item in profile.caveats)
-    lines.extend(["", "These ranges are heuristics, not universal SLA guarantees."])
+    lines.extend(["", t("experience_heuristic_note", language)])
     return "\n".join(lines)
 
 
