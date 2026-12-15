@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate). "
+            "scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate). "
+            "scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -1206,6 +1206,8 @@ def _parser() -> argparse.ArgumentParser:
         type=_positive_float,
         help="Override detected VRAM in GiB",
     )
+    recommend.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(recommend)
 
     quickstart = subparsers.add_parser(
         "quickstart",
@@ -1286,6 +1288,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=("ollama", "vllm"),
         help="Runtime heuristic to apply",
     )
+    capacity.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(capacity)
 
     stack = subparsers.add_parser(
         "stack",
@@ -1519,7 +1523,7 @@ def _render_perf_output(result, output_format: str, language: str = "auto") -> s
 
 
 def _language_supported(args) -> bool:
-    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init"):
+    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init", "capacity", "recommend"):
         return True
     if args.command == "provider":
         return getattr(args, "provider_command", None) in ("list", "show", "check")
@@ -1552,7 +1556,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate); "
+            "profile, scenario, perf, provider list/show/check, model fit, quickstart, init, rag gate, capacity, and recommend); "
             "other commands may remain English"
         )
 
@@ -2378,6 +2382,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 2
 
     if args.command == "recommend":
+        recommend_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or recommend_config.language
         print(
             render_recommendation(
                 recommend_stack(
@@ -2385,7 +2391,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     preference=args.preference,
                     hardware=args.hardware,
                     vram_gib=args.vram,
-                )
+                ),
+                language,
             )
         )
         return 0
@@ -2444,6 +2451,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
             return 0
     if args.command == "capacity":
+        capacity_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or capacity_config.language
         print(
             render_capacity(
                 vram_gib=args.vram,
@@ -2451,6 +2460,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 model_size_b=args.model_size,
                 quant=args.quant,
                 runtime=args.runtime,
+                language=language,
             )
         )
         return 0

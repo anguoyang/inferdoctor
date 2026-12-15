@@ -8,6 +8,7 @@ from typing import List, Optional
 from inferdoctor.checkers.nvidia import NvidiaChecker
 from inferdoctor.core.config import Config
 from inferdoctor.core.models import Status
+from inferdoctor.i18n import t
 
 GPU_VRAM_PROFILES = {
     "rtx 4090": 24.0,
@@ -371,9 +372,9 @@ def estimate_capacity(
     return rows
 
 
-def _fmt_gib(value: Optional[float]) -> str:
+def _fmt_gib(value: Optional[float], language: str = "auto") -> str:
     if value is None:
-        return "unknown"
+        return t("capacity_unknown", language)
     return "{0:.1f} GiB".format(value)
 
 
@@ -383,6 +384,7 @@ def render_capacity(
     model_size_b: Optional[object] = None,
     quant: str = "q4",
     runtime: Optional[str] = None,
+    language: str = "auto",
 ) -> str:
     hardware = detect_hardware(vram_gib=vram_gib, gpu_name=gpu_name)
     request = CapacityRequest(
@@ -391,46 +393,57 @@ def render_capacity(
         runtime=runtime,
     )
     rows = estimate_capacity(hardware, request)
-    gpu_label = hardware.gpu_name or "none detected"
-    vram_label = _fmt_gib(hardware.vram_gib)
+    gpu_label = hardware.gpu_name or t("capacity_gpu_none", language)
+    vram_label = _fmt_gib(hardware.vram_gib, language)
     if hardware.vram_source == "override":
-        vram_label += " (override)"
+        vram_label += t("capacity_vram_override_suffix", language)
     elif hardware.vram_source == "gpu-profile":
-        vram_label += " (GPU profile heuristic)"
+        vram_label += t("capacity_vram_gpu_profile_suffix", language)
 
     lines = [
-        "InferDoctor Capacity Preview",
+        t("capacity_title", language),
         "=" * 57,
-        "Heuristic estimate only. No models are downloaded or run.",
-        "InferDoctor does not rank model names or benchmark throughput.",
+        t("capacity_heuristic_only", language),
+        t("capacity_no_ranking", language),
         "",
-        "Detected hardware:",
-        "  CPU architecture: {0}".format(hardware.architecture),
-        "  System RAM: {0} total, {1} available".format(
-            _fmt_gib(hardware.total_ram_gib), _fmt_gib(hardware.available_ram_gib)
+        t("capacity_detected_hardware", language),
+        t("capacity_cpu_architecture", language, architecture=hardware.architecture),
+        t(
+            "capacity_system_ram",
+            language,
+            total=_fmt_gib(hardware.total_ram_gib, language),
+            available=_fmt_gib(hardware.available_ram_gib, language),
         ),
-        "  NVIDIA VRAM: {0}".format(vram_label),
-        "  GPU: {0}".format(gpu_label),
+        t("capacity_nvidia_vram", language, vram=vram_label),
+        t("capacity_gpu", language, gpu=gpu_label),
     ]
     if request.model_size_b is not None or request.runtime is not None:
         lines.extend(
             [
                 "",
-                "Requested estimate:",
-                "  Model size: {0}".format(
-                    "{0:g}B".format(request.model_size_b)
-                    if request.model_size_b is not None
-                    else "not specified"
+                t("capacity_requested_estimate", language),
+                t(
+                    "capacity_model_size",
+                    language,
+                    size=(
+                        "{0:g}B".format(request.model_size_b)
+                        if request.model_size_b is not None
+                        else t("capacity_model_size_unspecified", language)
+                    ),
                 ),
-                "  Quantization: {0}".format(request.quant.upper()),
-                "  Runtime: {0}".format(request.runtime or "generic"),
+                t("capacity_quantization", language, quant=request.quant.upper()),
+                t(
+                    "capacity_runtime",
+                    language,
+                    runtime=request.runtime or t("capacity_runtime_generic", language),
+                ),
             ]
         )
     lines.extend(
         [
             "",
-            "Workload readiness:",
-            "Workload                          Readiness       Notes",
+            t("capacity_workload_readiness", language),
+            t("capacity_table_header", language),
             "--------------------------------  --------------  ----------------------------------------",
         ]
     )
@@ -442,7 +455,7 @@ def render_capacity(
         )
     lines.extend([
         "",
-        "Capacity estimates are rough heuristics, not benchmarks.",
-        "Use inferdoctor check for actual stack health diagnostics.",
+        t("capacity_footer_heuristics", language),
+        t("capacity_footer_check", language),
     ])
     return "\n".join(lines)

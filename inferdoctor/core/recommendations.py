@@ -5,6 +5,7 @@ from typing import List, Optional
 
 from inferdoctor.core.capacity import detect_hardware
 from inferdoctor.core.setup import GOALS, PREFERENCES, recommend_setup
+from inferdoctor.i18n import t
 
 
 @dataclass(frozen=True)
@@ -145,33 +146,33 @@ def _fmt_number(value: float) -> str:
     return "{0:g}".format(value)
 
 
-def render_recommendation(recommendation: StackRecommendation) -> str:
-    vram = "unknown" if recommendation.vram_gib is None else "{0:g} GiB".format(recommendation.vram_gib)
+def render_recommendation(recommendation: StackRecommendation, language: str = "auto") -> str:
+    vram = t("recommend_vram_unknown", language) if recommendation.vram_gib is None else "{0:g} GiB".format(recommendation.vram_gib)
     lines = [
-        "InferDoctor Stack Recommendation",
+        t("recommend_title", language),
         "=" * 57,
-        "Goal: {0}".format(recommendation.goal),
-        "Preference: {0}".format(recommendation.preference),
-        "Hardware: {0}".format(recommendation.hardware),
-        "VRAM: {0}".format(vram),
-        "Practical fit: {0}".format(recommendation.fit_label),
+        t("recommend_goal", language, goal=recommendation.goal),
+        t("recommend_preference", language, preference=recommendation.preference),
+        t("recommend_hardware", language, hardware=recommendation.hardware),
+        t("recommend_vram", language, vram=vram),
+        t("recommend_practical_fit", language, fit=recommendation.fit_label),
         "",
-        "Recommendation:",
-        "  Runtime: {0}".format(recommendation.runtime),
-        "  Model size class: {0}".format(recommendation.model_size_class),
-        "  Template: {0}".format(recommendation.template),
-        "  Why: {0}".format(recommendation.why),
+        t("recommend_recommendation", language),
+        t("recommend_runtime", language, runtime=recommendation.runtime),
+        t("recommend_model_size_class", language, model_size_class=recommendation.model_size_class),
+        t("recommend_template", language, template=recommendation.template),
+        t("recommend_why", language, why=recommendation.why),
         "",
-        "Runtime paths:",
-        "  Easiest: {0}".format(recommendation.easiest_path),
-        "  Performance: {0}".format(recommendation.performance_path),
+        t("recommend_runtime_paths", language),
+        t("recommend_easiest", language, path=recommendation.easiest_path),
+        t("recommend_performance", language, path=recommendation.performance_path),
         "",
-        "Use-case fit:",
+        t("recommend_use_case_fit", language),
     ]
     lines.extend("  - {0}".format(item) for item in recommendation.use_case_guidance)
     lines.extend([
         "",
-        "Next commands:",
+        t("recommend_next_commands", language),
         "  inferdoctor",
         "  inferdoctor capacity --vram {0}".format(_fmt_number(recommendation.vram_gib)) if recommendation.vram_gib is not None else "  inferdoctor capacity",
         (
@@ -190,10 +191,10 @@ def render_recommendation(recommendation: StackRecommendation) -> str:
             else "  inferdoctor check sglang --endpoint http://127.0.0.1:30000/v1"
         ),
         "",
-        "Memory caveats:",
+        t("recommend_memory_caveats", language),
         "  {0}".format(recommendation.caveats),
         "",
-        "What InferDoctor does not know yet:",
+        t("recommend_unknowns", language),
         "  {0}".format(recommendation.unknowns),
     ])
     return "\n".join(lines)
