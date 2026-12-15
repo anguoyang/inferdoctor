@@ -221,10 +221,13 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--language",
         choices=("auto", "en", "zh", "ja"),
-        default=None,
+        # SUPPRESS keeps a top-level `--language` value from being reset by the
+        # subparser default when the flag is given before the subcommand.
+        default=argparse.SUPPRESS,
         help=(
-            "Output language for the health dashboard and console summary. "
-            "Other commands may remain English in this first i18n release; auto follows the system locale."
+            "Output language for commands with localized output (check, report, profile, "
+            "scenario, perf, and provider list/show/check). "
+            "Other commands may remain English; auto follows the system locale."
         ),
     )
 
@@ -259,8 +262,9 @@ def _parser() -> argparse.ArgumentParser:
         choices=("auto", "en", "zh", "ja"),
         default=None,
         help=(
-            "Output language for the health dashboard and console summary. "
-            "Other commands may remain English in this first i18n release; auto follows the system locale."
+            "Output language for commands with localized output (check, report, profile, "
+            "scenario, perf, and provider list/show/check). "
+            "Other commands may remain English; auto follows the system locale."
         ),
     )
     parser.add_argument("--version", action="version", version=__version__)
@@ -296,15 +300,19 @@ def _parser() -> argparse.ArgumentParser:
         dest="provider_command",
         required=True,
     )
-    provider_subparsers.add_parser(
+    provider_list = provider_subparsers.add_parser(
         "list",
         help="List built-in provider presets",
     )
+    provider_list.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(provider_list)
     provider_show = provider_subparsers.add_parser(
         "show",
         help="Show one provider preset",
     )
     provider_show.add_argument("provider", choices=provider_ids())
+    provider_show.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(provider_show)
     provider_check = provider_subparsers.add_parser(
         "check",
         help="Run a bounded provider connectivity/auth/model check",
@@ -314,6 +322,8 @@ def _parser() -> argparse.ArgumentParser:
         required=True,
         choices=provider_ids(),
     )
+    provider_check.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(provider_check)
     provider_check.add_argument(
         "--timeout",
         type=_positive_float,
@@ -532,6 +542,7 @@ def _parser() -> argparse.ArgumentParser:
     perf_endpoint.add_argument("--output", help="Write report to a file instead of stdout")
     perf_endpoint.add_argument("--profile", choices=profile_names(), help="Application experience profile for readiness guidance")
     perf_endpoint.add_argument("--allow-non-local", action="store_true", help="Allow a tiny live smoke-test prompt to a LAN/private endpoint you control")
+    _add_language_option(perf_endpoint)
     perf_streaming = perf_subparsers.add_parser(
         "streaming",
         help="Smoke-test streaming TTFT for an OpenAI-compatible endpoint",
@@ -550,6 +561,7 @@ def _parser() -> argparse.ArgumentParser:
     perf_streaming.add_argument("--output", help="Write report to a file instead of stdout")
     perf_streaming.add_argument("--profile", choices=profile_names(), help="Application experience profile for readiness guidance")
     perf_streaming.add_argument("--allow-non-local", action="store_true", help="Allow a tiny live smoke-test prompt to a LAN/private endpoint you control")
+    _add_language_option(perf_streaming)
 
     perf_compare = perf_subparsers.add_parser(
         "compare",
@@ -565,6 +577,7 @@ def _parser() -> argparse.ArgumentParser:
     perf_compare.add_argument("--candidate", help="Candidate JSON path or saved baseline name")
     perf_compare.add_argument("--format", choices=("console", "json", "markdown"), default="console", help="Output format")
     perf_compare.add_argument("--output", help="Write comparison output to this file")
+    _add_language_option(perf_compare)
 
     perf_baseline = perf_subparsers.add_parser(
         "baseline",
@@ -584,6 +597,7 @@ def _parser() -> argparse.ArgumentParser:
     baseline_create.add_argument("--name", help="Human-friendly baseline name; used for user-local storage")
     baseline_create.add_argument("--runtime", help="Runtime label such as ollama, vllm, sglang, or lmstudio")
     baseline_create.add_argument("--output", help="Write baseline JSON to this path instead of the user-local baseline directory")
+    _add_language_option(baseline_create)
     baseline_show = baseline_subparsers.add_parser(
         "show",
         help="Show a baseline by name or JSON path",
@@ -592,11 +606,13 @@ def _parser() -> argparse.ArgumentParser:
     baseline_show.add_argument("baseline", help="Baseline name or JSON path")
     baseline_show.add_argument("--format", choices=("console", "json", "markdown"), default="console", help="Output format")
     baseline_show.add_argument("--output", help="Write rendered baseline output to this file")
-    baseline_subparsers.add_parser(
+    _add_language_option(baseline_show)
+    baseline_list = baseline_subparsers.add_parser(
         "list",
         help="List user-local performance baselines",
         epilog="Example: inferdoctor perf baseline list",
     )
+    _add_language_option(baseline_list)
     baseline_delete = baseline_subparsers.add_parser(
         "delete",
         help="Delete a user-local baseline by name or path",
@@ -1123,7 +1139,7 @@ def _parser() -> argparse.ArgumentParser:
         help="Report output format",
     )
     report.add_argument("--output", help="Write the report to this file")
-    _add_runtime_options(report, include_language=False)
+    _add_runtime_options(report)
 
     profile = subparsers.add_parser(
         "profile",
@@ -1141,7 +1157,7 @@ def _parser() -> argparse.ArgumentParser:
         help="Profile output format",
     )
     profile.add_argument("--output", help="Write the profile to this file")
-    _add_runtime_options(profile, include_language=False)
+    _add_runtime_options(profile)
 
     explain = subparsers.add_parser(
         "explain",
@@ -1440,7 +1456,7 @@ def _parser() -> argparse.ArgumentParser:
             choices=scenario_names(),
             help="Scenario to show; omit to show all scenarios",
         )
-        _add_runtime_options(scenario_parser, include_language=False)
+        _add_runtime_options(scenario_parser)
 
     add_scenario_parser("scenario")
     add_scenario_parser("scenarios")
@@ -1486,12 +1502,20 @@ def _results_for_target(
 
 
 
-def _render_perf_output(result, output_format: str) -> str:
+def _render_perf_output(result, output_format: str, language: str = "auto") -> str:
     if output_format == "json":
         return render_perf_json(result)
     if output_format == "markdown":
-        return render_perf_markdown(result)
-    return render_perf_result(result)
+        return render_perf_markdown(result, language)
+    return render_perf_result(result, language)
+
+
+def _language_supported(args) -> bool:
+    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf"):
+        return True
+    if args.command == "provider":
+        return getattr(args, "provider_command", None) in ("list", "show", "check")
+    return False
 
 
 def _emit_output(content: str, output: Optional[str]) -> None:
@@ -1513,23 +1537,26 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parser.parse_args(arguments)
     if args.command is None:
         args = parser.parse_args(["check"] + arguments)
-    if getattr(args, "language", None) is not None and args.command != "check":
+    if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
-            "--language currently applies only to the default health dashboard and inferdoctor check; "
-            "other commands may remain English in this first i18n release"
+            "--language applies only to commands with localized output (check, report, "
+            "profile, scenario, perf, and provider list/show/check); "
+            "other commands may remain English"
         )
 
     if args.command == "explain":
         print(render_explanation(args.topic))
         return 0
     if args.command == "provider":
+        provider_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or provider_config.language
         try:
             if args.provider_command == "list":
-                print(render_provider_list(list_provider_presets()))
+                print(render_provider_list(list_provider_presets(), language))
                 return 0
             provider = get_provider_preset(args.provider)
             if args.provider_command == "show":
-                print(render_provider_show(provider))
+                print(render_provider_show(provider, language))
                 return 0
             if args.provider_command == "compare":
                 preset_target = provider_target_from_preset(
@@ -1575,7 +1602,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 model=args.model,
             )
             _emit_output(
-                render_provider_check(result, args.format),
+                render_provider_check(result, args.format, language),
                 args.output,
             )
             return 1 if result.get("status") == "FAIL" else 0
@@ -1656,13 +1683,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
 
     if args.command == "perf":
+        perf_language = getattr(args, "language", None) or "auto"
         if args.perf_command == "endpoint":
             safety = classify_endpoint(args.endpoint)
             if safety.category == "invalid" or (safety.requires_explicit_allow and not args.allow_non_local):
                 print("inferdoctor: {0}".format(render_endpoint_safety_error(safety)), file=sys.stderr)
                 return 2
             result = apply_profile_to_perf_result(run_endpoint_smoke(args.endpoint, args.model, args.timeout, runs=args.runs, warmup=args.warmup), args.profile)
-            _emit_output(_render_perf_output(result, args.format), args.output)
+            _emit_output(_render_perf_output(result, args.format, perf_language), args.output)
             return 0
         if args.perf_command == "streaming":
             safety = classify_endpoint(args.endpoint)
@@ -1670,7 +1698,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 print("inferdoctor: {0}".format(render_endpoint_safety_error(safety)), file=sys.stderr)
                 return 2
             result = apply_profile_to_perf_result(run_streaming_smoke(args.endpoint, args.model, args.timeout, runs=args.runs, warmup=args.warmup), args.profile)
-            _emit_output(_render_perf_output(result, args.format), args.output)
+            _emit_output(_render_perf_output(result, args.format, perf_language), args.output)
             return 0
         if args.perf_command == "compare":
             paths = list(args.paths or [])
@@ -1687,7 +1715,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             except ValueError as exc:
                 print("inferdoctor: {0}".format(exc), file=sys.stderr)
                 return 2
-            _emit_output(render_comparison(comparison, args.format), args.output)
+            _emit_output(render_comparison(comparison, args.format, perf_language), args.output)
             return 0
         if args.perf_command == "baseline":
             try:
@@ -1698,20 +1726,20 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         runtime=args.runtime,
                         output=args.output,
                     )
-                    print(render_baseline_summary(baseline, path))
+                    print(render_baseline_summary(baseline, path, perf_language))
                     return 0
                 if args.baseline_command == "show":
                     baseline = load_report_or_baseline(args.baseline)
                     if args.format == "json":
                         rendered = json.dumps(baseline, indent=2, sort_keys=True)
                     elif args.format == "markdown":
-                        rendered = render_baseline_markdown(baseline, args.baseline)
+                        rendered = render_baseline_markdown(baseline, args.baseline, perf_language)
                     else:
-                        rendered = render_baseline_summary(baseline, args.baseline)
+                        rendered = render_baseline_summary(baseline, args.baseline, perf_language)
                     _emit_output(rendered, args.output)
                     return 0
                 if args.baseline_command == "list":
-                    print(render_baseline_list(list_baselines()))
+                    print(render_baseline_list(list_baselines(), perf_language))
                     return 0
                 if args.baseline_command == "delete":
                     if not args.yes:
@@ -2471,11 +2499,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return 0
 
     if args.command in ("scenario", "scenarios"):
-        results, config = _results_for_target(
-            None,
-            getattr(args, "config", None),
-            getattr(args, "timeout", None),
-            None,
+        language = getattr(args, "language", None)
+        results, config = (
+            _results_for_target(
+                None,
+                getattr(args, "config", None),
+                getattr(args, "timeout", None),
+                None,
+                language,
+            )
+            if language is not None
+            else _results_for_target(
+                None,
+                getattr(args, "config", None),
+                getattr(args, "timeout", None),
+                None,
+            )
         )
         print(
             render_scenarios(
@@ -2486,11 +2525,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         return _exit_code(results)
 
     if args.command == "profile":
-        results, config = _results_for_target(
-            None,
-            getattr(args, "config", None),
-            getattr(args, "timeout", None),
-            None,
+        language = getattr(args, "language", None)
+        results, config = (
+            _results_for_target(
+                None,
+                getattr(args, "config", None),
+                getattr(args, "timeout", None),
+                None,
+                language,
+            )
+            if language is not None
+            else _results_for_target(
+                None,
+                getattr(args, "config", None),
+                getattr(args, "timeout", None),
+                None,
+            )
         )
         rendered = (
             render_profile_json(results, config)
@@ -2534,11 +2584,22 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(render_dashboard(results, config, verbose=args.verbose, language=config.language))
         return _exit_code(results)
 
-    results, config = _results_for_target(
-        None,
-        getattr(args, "config", None),
-        getattr(args, "timeout", None),
-        None,
+    language = getattr(args, "language", None)
+    results, config = (
+        _results_for_target(
+            None,
+            getattr(args, "config", None),
+            getattr(args, "timeout", None),
+            None,
+            language,
+        )
+        if language is not None
+        else _results_for_target(
+            None,
+            getattr(args, "config", None),
+            getattr(args, "timeout", None),
+            None,
+        )
     )
     rendered = (
         render_json(results)

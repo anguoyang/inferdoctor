@@ -89,12 +89,14 @@ def test_check_command_accepts_language(results, capsys):
     results.assert_called_once_with(None, None, None, None, "zh")
 
 
-def test_report_command_rejects_language_option(capsys):
-    with pytest.raises(SystemExit) as exc:
-        main(["report", "--language", "zh", "--format", "markdown"])
+@patch("inferdoctor.cli._results_for_target", side_effect=_sample_run_for_language)
+def test_report_command_accepts_language(results, capsys):
+    exit_code = main(["report", "--language", "zh", "--format", "markdown"])
 
-    assert exc.value.code == 2
-    assert "unrecognized arguments: --language zh" in capsys.readouterr().err
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "# InferDoctor 报告" in output
+    results.assert_called_once_with(None, None, None, None, "zh")
 
 
 def test_global_language_rejects_non_dashboard_command(capsys):
@@ -102,22 +104,33 @@ def test_global_language_rejects_non_dashboard_command(capsys):
         main(["--language", "zh", "template", "list"])
 
     assert exc.value.code == 2
-    assert "--language currently applies only" in capsys.readouterr().err
+    assert "--language applies only to commands with localized output" in capsys.readouterr().err
 
 
-def test_global_language_rejects_perf_command(capsys):
-    with pytest.raises(SystemExit) as exc:
-        main([
-            "--language",
-            "zh",
-            "perf",
-            "endpoint",
-            "--endpoint",
-            "http://127.0.0.1:8000/v1",
-        ])
+@patch("inferdoctor.cli.run_endpoint_smoke")
+def test_global_language_supports_perf_command(smoke, capsys):
+    smoke.return_value = PerfResult(
+        mode="endpoint",
+        endpoint="http://127.0.0.1:8000/v1",
+        model="local-model",
+        reachable=True,
+        openai_compatible="yes",
+        user_experience="Good for interactive demo",
+    )
 
-    assert exc.value.code == 2
-    assert "--language currently applies only" in capsys.readouterr().err
+    exit_code = main([
+        "--language",
+        "zh",
+        "perf",
+        "endpoint",
+        "--endpoint",
+        "http://127.0.0.1:8000/v1",
+        "--model",
+        "local-model",
+    ])
+
+    assert exit_code == 0
+    assert "InferDoctor 性能体验冒烟测试" in capsys.readouterr().out
 
 
 @patch("inferdoctor.cli._results_for_target", return_value=_sample_run())
