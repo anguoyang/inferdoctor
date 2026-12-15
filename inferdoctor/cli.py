@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, and model fit). "
+            "scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check, and model fit). "
+            "scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -1068,6 +1068,8 @@ def _parser() -> argparse.ArgumentParser:
     rag_gate.add_argument("--after", required=True)
     rag_gate.add_argument("--format", choices=("console", "json", "markdown"), default="console")
     rag_gate.add_argument("--output")
+    rag_gate.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(rag_gate)
     rag_probe = rag_subparsers.add_parser("probe", help="Run bounded RAG diagnostic probes")
     rag_probe_subparsers = rag_probe.add_subparsers(dest="rag_probe_command", required=True)
     rag_gold = rag_probe_subparsers.add_parser("gold-context", help="Probe whether a model can answer when explicit gold context is supplied")
@@ -1220,6 +1222,8 @@ def _parser() -> argparse.ArgumentParser:
     quickstart.add_argument("--location", choices=QUICKSTART_LOCATIONS, help="Where the endpoint runs: local, lan, or endpoint")
     quickstart.add_argument("--hardware", choices=QUICKSTART_HARDWARE, default="auto", help="Hardware hint")
     quickstart.add_argument("--runtime", choices=QUICKSTART_RUNTIMES, help="Existing runtime if known")
+    quickstart.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(quickstart)
 
     init = subparsers.add_parser(
         "init",
@@ -1245,6 +1249,8 @@ def _parser() -> argparse.ArgumentParser:
         choices=RUNTIMES,
         help="Local runtime you already have, if known",
     )
+    init.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(init)
 
     capacity = subparsers.add_parser(
         "capacity",
@@ -1513,12 +1519,14 @@ def _render_perf_output(result, output_format: str, language: str = "auto") -> s
 
 
 def _language_supported(args) -> bool:
-    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf"):
+    if args.command in ("check", "report", "profile", "scenario", "scenarios", "perf", "quickstart", "init"):
         return True
     if args.command == "provider":
         return getattr(args, "provider_command", None) in ("list", "show", "check")
     if args.command == "model":
         return getattr(args, "model_command", None) == "fit"
+    if args.command == "rag":
+        return getattr(args, "rag_command", None) == "gate"
     return False
 
 
@@ -1544,7 +1552,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check, and model fit); "
+            "profile, scenario, perf, provider list/show/check, model fit, quickstart, init, and rag gate); "
             "other commands may remain English"
         )
 
@@ -1691,7 +1699,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.perf_command == "endpoint":
             safety = classify_endpoint(args.endpoint)
             if safety.category == "invalid" or (safety.requires_explicit_allow and not args.allow_non_local):
-                print("inferdoctor: {0}".format(render_endpoint_safety_error(safety)), file=sys.stderr)
+                print("inferdoctor: {0}".format(render_endpoint_safety_error(safety, perf_language)), file=sys.stderr)
                 return 2
             result = apply_profile_to_perf_result(run_endpoint_smoke(args.endpoint, args.model, args.timeout, runs=args.runs, warmup=args.warmup), args.profile)
             _emit_output(_render_perf_output(result, args.format, perf_language), args.output)
@@ -1699,7 +1707,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.perf_command == "streaming":
             safety = classify_endpoint(args.endpoint)
             if safety.category == "invalid" or (safety.requires_explicit_allow and not args.allow_non_local):
-                print("inferdoctor: {0}".format(render_endpoint_safety_error(safety)), file=sys.stderr)
+                print("inferdoctor: {0}".format(render_endpoint_safety_error(safety, perf_language)), file=sys.stderr)
                 return 2
             result = apply_profile_to_perf_result(run_streaming_smoke(args.endpoint, args.model, args.timeout, runs=args.runs, warmup=args.warmup), args.profile)
             _emit_output(_render_perf_output(result, args.format, perf_language), args.output)
@@ -2232,7 +2240,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     args.before,
                     args.after,
                 )
-                _emit_output(render_rag_gate(result, args.format), args.output)
+                gate_config = _load(getattr(args, "config", None))
+                language = getattr(args, "language", None) or gate_config.language
+                _emit_output(render_rag_gate(result, args.format, language), args.output)
                 return rag_gate_exit_code(result)
             if args.rag_command == "probe" and args.rag_probe_command == "gold-context":
                 api_key = None
@@ -2393,6 +2403,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             location = input("Endpoint location? [local/lan/endpoint]: " ).strip() or location
             hardware = input("Hardware? [auto/cpu/gpu]: " ).strip() or hardware
             runtime = input("Existing runtime? [ollama/vllm/sglang/xinference/openai-compatible/not-sure]: " ).strip() or runtime
+        quickstart_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or quickstart_config.language
         print(render_quickstart_plan(build_quickstart_plan(
             goal=goal,
             preference=preference,
@@ -2400,7 +2412,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             location=location,
             hardware=hardware,
             runtime=runtime,
-        )))
+        ), language))
         return 0
     if args.command == "init":
         goal = args.goal
@@ -2411,7 +2423,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             goal = input("What do you want to build? [chatbot/document-qa/customer-service/restaurant-ordering/local-api/not-sure]: ").strip() or None
             preference = input("What do you prefer? [easiest/performance/cpu/gpu]: ").strip() or None
             runtime = input("Existing runtime? [ollama/vllm/sglang/xinference/not-sure]: ").strip() or None
-        print(render_setup_plan(recommend_setup(goal, preference, runtime)))
+        setup_config = _load(getattr(args, "config", None))
+        language = getattr(args, "language", None) or setup_config.language
+        print(render_setup_plan(recommend_setup(goal, preference, runtime), language))
         return 0
     if args.command == "model":
         if args.model_command == "fit":

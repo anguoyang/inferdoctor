@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import List, Optional
 
 from inferdoctor.core.setup import normalize_goal, normalize_preference, normalize_runtime
+from inferdoctor.i18n import t
 
 QUICKSTART_GOALS = ["chatbot", "customer-service", "restaurant-ordering", "document-qa", "rag", "local-api", "not-sure"]
 QUICKSTART_PREFERENCES = ["easiest", "performance"]
@@ -131,27 +132,27 @@ def build_quickstart_plan(
     )
 
 
-def render_quickstart_plan(plan: QuickstartPlan) -> str:
+def render_quickstart_plan(plan: QuickstartPlan, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Quickstart",
+        t("quickstart_title", language),
         "=" * 57,
-        "Goal: {0}".format(plan.goal),
-        "Preference: {0}".format(plan.preference),
-        "Endpoint location: {0}".format(plan.location),
-        "Hardware: {0}".format(plan.hardware),
-        "Existing runtime: {0}".format(plan.runtime),
+        t("quickstart_goal", language, goal=plan.goal),
+        t("quickstart_preference", language, preference=plan.preference),
+        t("quickstart_location", language, location=plan.location),
+        t("quickstart_hardware", language, hardware=plan.hardware),
+        t("quickstart_runtime", language, runtime=plan.runtime),
         "",
-        "Recommended path:",
-        "- Runtime: {0}".format(plan.recommended_runtime),
-        "- Template: {0}".format(plan.template),
+        t("quickstart_recommended_path", language),
+        t("quickstart_recommended_runtime", language, runtime=plan.recommended_runtime),
+        t("quickstart_template", language, template=plan.template),
         "",
-        "Endpoint configuration guidance:",
+        t("quickstart_endpoint_guidance", language),
     ]
     lines.extend("- {0}".format(item) for item in plan.endpoint_guidance)
-    lines.extend(["", "Build and validate:"])
+    lines.extend(["", t("quickstart_build_validate", language)])
     lines.extend("{0}. {1}".format(index, item) for index, item in enumerate(plan.validation_commands, 1))
-    lines.extend(["", "Measure and optimize after the app starts:"])
+    lines.extend(["", t("quickstart_measure_optimize", language)])
     lines.extend("{0}. {1}".format(index, item) for index, item in enumerate(plan.performance_commands, 1))
-    lines.extend(["", "Safety notes:"])
+    lines.extend(["", t("quickstart_safety_notes", language)])
     lines.extend("- {0}".format(item) for item in plan.safety_notes)
     return "\n".join(lines)

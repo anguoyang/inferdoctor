@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import List
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from inferdoctor.i18n import t
+
 SENSITIVE_QUERY_MARKERS = ("key", "token", "secret", "password", "auth", "credential")
 
 
@@ -71,10 +73,16 @@ def classify_endpoint(endpoint: str) -> EndpointSafety:
     )
 
 
-def render_endpoint_safety_error(safety: EndpointSafety) -> str:
+def render_endpoint_safety_error(safety: EndpointSafety, language: str = "auto") -> str:
     if safety.category == "invalid":
-        return "Invalid endpoint: {0}. {1}".format(safety.sanitized_endpoint, " ".join(safety.warnings))
-    return (
-        "Refusing to send a live smoke-test prompt to non-local endpoint {0}. "
-        "If this is your private endpoint and the prompt is harmless, rerun with --allow-non-local."
-    ).format(safety.sanitized_endpoint)
+        return t(
+            "endpoint_safety_invalid",
+            language,
+            endpoint=safety.sanitized_endpoint,
+            warnings=" ".join(safety.warnings),
+        )
+    return t(
+        "endpoint_safety_refusal",
+        language,
+        endpoint=safety.sanitized_endpoint,
+    )

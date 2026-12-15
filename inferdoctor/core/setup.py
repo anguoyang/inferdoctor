@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
+from inferdoctor.i18n import t
+
 
 GOALS = [
     "chatbot",
@@ -128,26 +130,26 @@ def _display_runtime(value: str) -> str:
     return value if " " in value else value.title()
 
 
-def render_setup_plan(plan: SetupPlan) -> str:
+def render_setup_plan(plan: SetupPlan, language: str = "auto") -> str:
     lines = [
-        "InferDoctor Guided Setup",
+        t("setup_title", language),
         "=" * 57,
-        "Goal: {0}".format(plan.goal),
-        "Preference: {0}".format(plan.preference),
-        "Existing runtime: {0}".format(plan.runtime),
+        t("setup_goal", language, goal=plan.goal),
+        t("setup_preference", language, preference=plan.preference),
+        t("setup_runtime", language, runtime=plan.runtime),
         "",
-        "Plain-English recommendation:",
-        "  Start with {0}.".format(_display_runtime(plan.recommended_runtime)),
-        "  Use the {0} template.".format(plan.template),
+        t("setup_recommendation", language),
+        t("setup_start_with", language, runtime=_display_runtime(plan.recommended_runtime)),
+        t("setup_use_template", language, template=plan.template),
         "  {0}".format(plan.reason),
         "",
-        "Step-by-step next actions:",
-        "  1. Check this machine: {0}".format(plan.diagnosis_command),
-        "  2. Inspect the template: inferdoctor template show {0}".format(plan.template),
-        "  3. Create the starter: {0}".format(plan.template_command),
-        "  4. Edit the generated .env or config.yaml for your local endpoint.",
-        "  5. Follow the generated README to run the demo.",
+        t("setup_next_actions", language),
+        t("setup_step_check", language, command=plan.diagnosis_command),
+        t("setup_step_inspect", language, template=plan.template),
+        t("setup_step_create", language, command=plan.template_command),
+        t("setup_step_edit", language),
+        t("setup_step_follow", language),
         "",
-        "Safety: init is advisory. It does not install runtimes, download models, run inference, or modify system settings.",
+        t("setup_safety", language),
     ]
     return "\n".join(lines)

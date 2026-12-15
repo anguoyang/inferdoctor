@@ -17,6 +17,7 @@ from inferdoctor.core.rag import (
     validate_case_object,
     validate_trace_object,
 )
+from inferdoctor.i18n import t
 
 
 RAG_GATE_SCHEMA_VERSION = "inferdoctor.rag.gate.v1"
@@ -515,42 +516,47 @@ def _case_reasons(item: Mapping[str, Any]) -> List[str]:
     return list(dict.fromkeys(_one_line(value) for value in values if value))
 
 
-def _render_console(result: Mapping[str, Any]) -> str:
+def _render_console(result: Mapping[str, Any], language: str = "auto") -> str:
     summary = result.get("summary") if isinstance(result.get("summary"), Mapping) else {}
     lines = [
-        "InferDoctor RAG Quality Gate",
+        t("rag_gate_title", language),
         "=" * 76,
-        "{0:<18}{1:>6}".format("Cases:", summary.get("total_cases", 0)),
-        "{0:<18}{1:>6}".format("Improved:", summary.get("improved", 0)),
-        "{0:<18}{1:>6}".format("Unchanged:", summary.get("unchanged", 0)),
-        "{0:<18}{1:>6}".format("Regressed:", summary.get("regressed", 0)),
-        "{0:<18}{1:>6}".format("Inconclusive:", summary.get("unresolved", 0)),
+        "{0:<18}{1:>6}".format(t("rag_gate_cases", language), summary.get("total_cases", 0)),
+        "{0:<18}{1:>6}".format(t("rag_gate_improved", language), summary.get("improved", 0)),
+        "{0:<18}{1:>6}".format(t("rag_gate_unchanged", language), summary.get("unchanged", 0)),
+        "{0:<18}{1:>6}".format(t("rag_gate_regressed", language), summary.get("regressed", 0)),
+        "{0:<18}{1:>6}".format(t("rag_gate_inconclusive", language), summary.get("unresolved", 0)),
     ]
     if summary.get("input_issues"):
         lines.append(
             "{0:<18}{1:>6}".format(
-                "Input issues:",
+                t("rag_gate_input_issues", language),
                 summary.get("input_issues", 0),
             )
         )
-    lines.extend(["", "QUALITY GATE: {0}".format(result.get("status", "INCONCLUSIVE"))])
+    lines.extend(["", t("rag_gate_verdict", language, status=result.get("status", "INCONCLUSIVE"))])
     if result.get("status") == "PASS":
-        lines.append("Safe to proceed from the available evaluated Cases and evidence.")
+        lines.append(t("rag_gate_pass_note", language))
     elif result.get("status") == "BLOCKED":
-        lines.append("At least one established quality regression blocks this change.")
+        lines.append(t("rag_gate_blocked_note", language))
     else:
-        lines.append("The change cannot be cleared from the available evidence.")
+        lines.append(t("rag_gate_inconclusive_note", language))
 
     regressions = [
         item for item in result.get("cases", []) if item.get("verdict") == "regressed"
     ]
     if regressions:
-        lines.extend(["", "Regressions", "-" * 76])
+        lines.extend(["", t("rag_gate_regressions", language), "-" * 76])
         for item in regressions:
-            lines.append(_one_line(item.get("case_id") or "(missing case_id)"))
+            lines.append(_one_line(item.get("case_id") or t("rag_gate_missing_case_id", language)))
             lines.append(
-                "  First broken layer: {0}".format(
-                    _one_line(item.get("after_first_broken_layer") or "not established")
+                t(
+                    "rag_gate_first_broken_layer",
+                    language,
+                    layer=_one_line(
+                        item.get("after_first_broken_layer")
+                        or t("rag_gate_not_established", language)
+                    ),
                 )
             )
             sufficiency = item.get("after_evidence_sufficiency")
@@ -559,11 +565,11 @@ def _render_console(result: Mapping[str, Any]) -> str:
                 if isinstance(sufficiency, Mapping)
                 else "UNKNOWN"
             )
-            lines.append("  Evidence sufficiency: {0}".format(_one_line(status)))
+            lines.append(t("rag_gate_evidence_sufficiency", language, status=_one_line(status)))
             probe = item.get("minimal_next_probe")
             if isinstance(probe, Mapping):
-                lines.append("  Next probe: {0}".format(_one_line(probe.get("probe_type"))))
-                lines.append("  Action: {0}".format(_one_line(probe.get("action"))))
+                lines.append(t("rag_gate_next_probe", language, probe=_one_line(probe.get("probe_type"))))
+                lines.append(t("rag_gate_action", language, action=_one_line(probe.get("action"))))
 
     inconclusive = [
         item
@@ -571,19 +577,23 @@ def _render_console(result: Mapping[str, Any]) -> str:
         if item.get("verdict") in {"inconclusive", "incompatible"}
     ]
     if inconclusive:
-        lines.extend(["", "Inconclusive", "-" * 76])
+        lines.extend(["", t("rag_gate_section_inconclusive", language), "-" * 76])
         for item in inconclusive:
-            lines.append(_one_line(item.get("case_id") or "(missing case_id)"))
+            lines.append(_one_line(item.get("case_id") or t("rag_gate_missing_case_id", language)))
             reasons = _case_reasons(item)
             lines.append(
-                "  Reason: {0}".format(
-                    "; ".join(reasons) if reasons else "Comparison evidence is incomplete."
+                t(
+                    "rag_gate_reason",
+                    language,
+                    reason="; ".join(reasons)
+                    if reasons
+                    else t("rag_gate_incomplete_evidence", language),
                 )
             )
 
     input_issues = list(result.get("input_issues") or [])
     if input_issues:
-        lines.extend(["", "Input issues", "-" * 76])
+        lines.extend(["", t("rag_gate_section_input_issues", language), "-" * 76])
         for item in input_issues[:20]:
             case_suffix = (
                 " ({0})".format(_one_line(item.get("case_id")))
@@ -593,79 +603,105 @@ def _render_console(result: Mapping[str, Any]) -> str:
             lines.append("- {0}{1}".format(_one_line(item.get("message")), case_suffix))
         if len(input_issues) > 20:
             lines.append(
-                "- {0} additional input issues omitted from console output.".format(
-                    len(input_issues) - 20
+                t(
+                    "rag_gate_input_issues_omitted",
+                    language,
+                    count=len(input_issues) - 20,
                 )
             )
     return "\n".join(lines)
 
 
-def _render_markdown(result: Mapping[str, Any]) -> str:
+def _render_markdown(result: Mapping[str, Any], language: str = "auto") -> str:
     summary = result.get("summary") if isinstance(result.get("summary"), Mapping) else {}
     lines = [
-        "# InferDoctor RAG Quality Gate",
+        "# {0}".format(t("rag_gate_title", language)),
         "",
-        "**QUALITY GATE: {0}**".format(result.get("status", "INCONCLUSIVE")),
+        "**{0}**".format(
+            t("rag_gate_verdict", language, status=result.get("status", "INCONCLUSIVE"))
+        ),
         "",
-        "| Result | Count |",
+        "| {0} | {1} |".format(
+            t("rag_gate_markdown_result", language),
+            t("rag_gate_markdown_count", language),
+        ),
         "| --- | ---: |",
-        "| Cases | {0} |".format(summary.get("total_cases", 0)),
-        "| Improved | {0} |".format(summary.get("improved", 0)),
-        "| Unchanged | {0} |".format(summary.get("unchanged", 0)),
-        "| Regressed | {0} |".format(summary.get("regressed", 0)),
-        "| Inconclusive | {0} |".format(summary.get("unresolved", 0)),
+        "| {0} | {1} |".format(t("rag_gate_markdown_cases", language), summary.get("total_cases", 0)),
+        "| {0} | {1} |".format(t("rag_gate_markdown_improved", language), summary.get("improved", 0)),
+        "| {0} | {1} |".format(t("rag_gate_markdown_unchanged", language), summary.get("unchanged", 0)),
+        "| {0} | {1} |".format(t("rag_gate_markdown_regressed", language), summary.get("regressed", 0)),
+        "| {0} | {1} |".format(t("rag_gate_markdown_inconclusive", language), summary.get("unresolved", 0)),
     ]
     regressions = [
         item for item in result.get("cases", []) if item.get("verdict") == "regressed"
     ]
     if regressions:
-        lines.extend(["", "## Regressions"])
+        lines.extend(["", "## {0}".format(t("rag_gate_regressions", language))])
         for item in regressions:
             lines.extend(
                 [
                     "",
-                    "### {0}".format(_one_line(item.get("case_id") or "(missing case_id)")),
-                    "- First broken layer: `{0}`".format(
+                    "### {0}".format(
                         _one_line(
-                            item.get("after_first_broken_layer")
-                            or "not established"
+                            item.get("case_id")
+                            or t("rag_gate_missing_case_id", language)
                         )
+                    ),
+                    t(
+                        "rag_gate_markdown_first_broken_layer",
+                        language,
+                        layer=_one_line(
+                            item.get("after_first_broken_layer")
+                            or t("rag_gate_not_established", language)
+                        ),
                     ),
                 ]
             )
             sufficiency = item.get("after_evidence_sufficiency")
             if isinstance(sufficiency, Mapping):
                 lines.append(
-                    "- Evidence sufficiency: `{0}`".format(
-                        _one_line(sufficiency.get("status"))
+                    t(
+                        "rag_gate_markdown_evidence_sufficiency",
+                        language,
+                        status=_one_line(sufficiency.get("status")),
                     )
                 )
             probe = item.get("minimal_next_probe")
             if isinstance(probe, Mapping):
                 lines.append(
-                    "- Minimal next probe: `{0}`".format(
-                        _one_line(probe.get("probe_type"))
+                    t(
+                        "rag_gate_markdown_minimal_next_probe",
+                        language,
+                        probe=_one_line(probe.get("probe_type")),
                     )
                 )
-                lines.append("- Action: {0}".format(_one_line(probe.get("action"))))
+                lines.append(
+                    t(
+                        "rag_gate_markdown_action",
+                        language,
+                        action=_one_line(probe.get("action")),
+                    )
+                )
     inconclusive = [
         item
         for item in result.get("cases", [])
         if item.get("verdict") in {"inconclusive", "incompatible"}
     ]
     if inconclusive:
-        lines.extend(["", "## Inconclusive"])
+        lines.extend(["", "## {0}".format(t("rag_gate_section_inconclusive", language))])
         for item in inconclusive:
             reasons = _case_reasons(item)
             lines.append(
                 "- **{0}:** {1}".format(
-                    _one_line(item.get("case_id") or "(missing case_id)"),
-                    "; ".join(reasons) if reasons else "Comparison evidence is incomplete.",
+                    _one_line(item.get("case_id") or t("rag_gate_missing_case_id", language)),
+                    "; ".join(reasons)
+                    if reasons
+                    else t("rag_gate_incomplete_evidence", language),
                 )
             )
     input_issues = list(result.get("input_issues") or [])
     if input_issues:
-        lines.extend(["", "## Input issues"])
+        lines.extend(["", "## {0}".format(t("rag_gate_section_input_issues", language))])
         lines.extend(
             "- {0}".format(_one_line(item.get("message")))
             for item in input_issues
@@ -673,9 +709,13 @@ def _render_markdown(result: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def render_rag_gate(result: Mapping[str, Any], output_format: str = "console") -> str:
+def render_rag_gate(
+    result: Mapping[str, Any],
+    output_format: str = "console",
+    language: str = "auto",
+) -> str:
     if output_format == "json":
         return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False)
     if output_format == "markdown":
-        return _render_markdown(result)
-    return _render_console(result)
+        return _render_markdown(result, language)
+    return _render_console(result, language)
