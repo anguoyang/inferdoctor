@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -668,6 +668,8 @@ def _parser() -> argparse.ArgumentParser:
 
     dify_check = dify_subparsers.add_parser("check", help="Check Dify app API configuration and /info readiness")
     add_dify_app_options(dify_check)
+    dify_check.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_check)
 
     dify_template = dify_subparsers.add_parser("template", help="List, show, and export Dify application kits")
     dify_template_subparsers = dify_template.add_subparsers(dest="dify_template_command", required=True)
@@ -690,6 +692,8 @@ def _parser() -> argparse.ArgumentParser:
     dify_smoke.add_argument("--query", help="Harmless non-sensitive query for live mode")
     dify_smoke.add_argument("--show-answer", action="store_true", help="Show a short answer preview in live mode")
     add_dify_app_options(dify_smoke)
+    dify_smoke.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_smoke)
 
     dify_perf = dify_subparsers.add_parser("perf", help="Run bounded Dify application performance smoke tests")
     add_dify_app_options(dify_perf)
@@ -1570,7 +1574,7 @@ def _language_supported(args) -> bool:
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     if args.command == "dify":
-        if getattr(args, "dify_command", None) in ("selfhost", "evidence"):
+        if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke"):
             return True
         if getattr(args, "dify_command", None) == "connectivity":
             return getattr(args, "dify_connectivity_command", None) == "check"
@@ -1600,7 +1604,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify selfhost/connectivity/evidence, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain); "
             "other commands may remain English"
         )
 
@@ -2326,7 +2330,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.dify_command == "check":
                 config = load_dify_config(base_url=args.base_url, app_key_env=args.app_key_env, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)
                 result = run_dify_check(config)
-                _emit_output(render_dify_check(result, args.format), args.output)
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
+                _emit_output(render_dify_check(result, args.format, language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if args.dify_command == "template":
                 if args.dify_template_command == "list":
@@ -2346,7 +2351,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.dify_command == "smoke":
                 config = load_dify_config(base_url=args.base_url, app_key_env=args.app_key_env, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)
                 result = run_dify_smoke(config, kit_path=args.kit, dry_run=args.dry_run, query=args.query, show_answer=args.show_answer)
-                _emit_output(render_dify_smoke(result, args.format), args.output)
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
+                _emit_output(render_dify_smoke(result, args.format, language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if args.dify_command == "perf":
                 config = load_dify_config(base_url=args.base_url, app_key_env=args.app_key_env, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)

@@ -17,6 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from inferdoctor import __version__
 from inferdoctor.core.endpoint_safety import classify_endpoint, redact_endpoint
+from inferdoctor.i18n import t
 
 DIFY_KIT_SCHEMA_VERSION = "inferdoctor.dify.kit.v1"
 DIFY_SMOKE_SCHEMA_VERSION = "inferdoctor.dify.smoke.v1"
@@ -1650,21 +1651,26 @@ def run_dify_check(config: DifyConfig, *, client_factory: Callable[..., DifyAPIC
     return result
 
 
-def render_dify_check(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_check(result: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (titles, field labels, section
+    # headings, renderer-side fallback words) is localized. The result
+    # dict is a versioned machine-readable contract, so the JSON
+    # rendering and every data-layer string inside it (errors, warnings)
+    # stay language-neutral in every language.
     if output_format == "json":
         return _json(result)
     if output_format == "markdown":
-        return "\n".join(["# Dify Check", "", "- Status: `{0}`".format(result["status"]), "- Endpoint: `{0}`".format(result["endpoint"]), "- App mode: `{0}`".format(result.get("app_mode") or "unknown")])
-    lines = ["Dify Application Check", "=" * 57, "Status: {0}".format(result["status"]), "Endpoint: {0}".format(result["endpoint"]), "Endpoint class: {0}".format(result["endpoint_category"]), "Authenticated: {0}".format("yes" if result["authenticated"] else "no"), "App mode: {0}".format(result.get("app_mode") or "unknown"), "Supported operations: {0}".format(", ".join(result.get("supported_operations") or ["check only"]))]
+        return "\n".join(["# {0}".format(t("dify_check_title_markdown", language)), "", "- {0}: `{1}`".format(t("dify_check_status", language), result["status"]), "- {0}: `{1}`".format(t("dify_check_endpoint", language), result["endpoint"]), "- {0}: `{1}`".format(t("dify_check_app_mode", language), result.get("app_mode") or t("dify_check_unknown", language))])
+    lines = [t("dify_check_title", language), "=" * 57, "{0}: {1}".format(t("dify_check_status", language), result["status"]), "{0}: {1}".format(t("dify_check_endpoint", language), result["endpoint"]), "{0}: {1}".format(t("dify_check_endpoint_class", language), result["endpoint_category"]), "{0}: {1}".format(t("dify_check_authenticated", language), t("dify_check_yes", language) if result["authenticated"] else t("dify_check_no", language)), "{0}: {1}".format(t("dify_check_app_mode", language), result.get("app_mode") or t("dify_check_unknown", language)), "{0}: {1}".format(t("dify_check_supported_operations", language), ", ".join(result.get("supported_operations") or [t("dify_check_check_only", language)]))]
     if result.get("app_info"):
-        lines.append("App: {0}".format(result["app_info"].get("name") or "unnamed"))
+        lines.append("{0}: {1}".format(t("dify_check_app", language), result["app_info"].get("name") or t("dify_check_unnamed", language)))
     if result.get("errors"):
-        lines.extend(["", "Errors:"])
+        lines.extend(["", t("dify_check_errors", language)])
         lines.extend("- {0}".format(item) for item in result["errors"])
     if result.get("warnings"):
-        lines.extend(["", "Warnings:"])
+        lines.extend(["", t("dify_check_warnings", language)])
         lines.extend("- {0}".format(item) for item in result["warnings"])
-    lines.extend(["", "Next: inferdoctor dify template export local-private-rag --output ./dify-rag"])
+    lines.extend(["", "{0}: inferdoctor dify template export local-private-rag --output ./dify-rag".format(t("dify_check_next", language))])
     return "\n".join(lines)
 
 
@@ -1697,20 +1703,25 @@ def run_dify_smoke(config: DifyConfig, *, kit_path: Optional[str] = None, dry_ru
     return {"schema_version": DIFY_SMOKE_SCHEMA_VERSION, "timestamp": utc_now(), "mode": "live-app-api", "status": "PASS" if not metrics.get("errors") else "WARN", "endpoint": sanitize_endpoint(config.app_base_url), "app_mode": mode, "request_sent": True, "answer_retained": bool(show_answer and metrics.get("answer_preview")), "metrics": metrics, "warnings": ["Answer content is suppressed by default." if not show_answer else "Answer preview was shown because --show-answer was used."], "errors": list(metrics.get("errors") or [])}
 
 
-def render_dify_smoke(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_smoke(result: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (titles, field labels, section
+    # headings, renderer-side fallback words) is localized. The result
+    # dict is a versioned machine-readable contract, so the JSON
+    # rendering and every data-layer string inside it (errors, warnings)
+    # stay language-neutral in every language.
     if output_format == "json":
         return _json(result)
     if output_format == "markdown":
-        return "\n".join(["# Dify Smoke Test", "", "- Status: `{0}`".format(result["status"]), "- Mode: `{0}`".format(result.get("mode") or "unknown"), "- Request sent: `{0}`".format(result.get("request_sent"))])
+        return "\n".join(["# {0}".format(t("dify_smoke_title", language)), "", "- {0}: `{1}`".format(t("dify_smoke_status", language), result["status"]), "- {0}: `{1}`".format(t("dify_smoke_mode", language), result.get("mode") or t("dify_smoke_unknown", language)), "- {0}: `{1}`".format(t("dify_smoke_request_sent", language), result.get("request_sent"))])
     metrics = result.get("metrics") if isinstance(result.get("metrics"), dict) else {}
-    lines = ["Dify Smoke Test", "=" * 57, "Status: {0}".format(result["status"]), "Mode: {0}".format(result.get("mode") or "unknown"), "Request sent: {0}".format("yes" if result.get("request_sent") else "no"), "App mode: {0}".format(result.get("app_mode") or "unknown"), "First visible text / TTFT: {0}".format(metrics.get("ttft_seconds")), "Total latency: {0}".format(metrics.get("total_latency_seconds")), "Events: {0}".format(metrics.get("event_count", 0)), "Completion: {0}".format(metrics.get("completion_status") or "unknown")]
+    lines = [t("dify_smoke_title", language), "=" * 57, "{0}: {1}".format(t("dify_smoke_status", language), result["status"]), "{0}: {1}".format(t("dify_smoke_mode", language), result.get("mode") or t("dify_smoke_unknown", language)), "{0}: {1}".format(t("dify_smoke_request_sent", language), t("dify_smoke_yes", language) if result.get("request_sent") else t("dify_smoke_no", language)), "{0}: {1}".format(t("dify_smoke_app_mode", language), result.get("app_mode") or t("dify_smoke_unknown", language)), "{0}: {1}".format(t("dify_smoke_ttft", language), metrics.get("ttft_seconds")), "{0}: {1}".format(t("dify_smoke_total_latency", language), metrics.get("total_latency_seconds")), "{0}: {1}".format(t("dify_smoke_events", language), metrics.get("event_count", 0)), "{0}: {1}".format(t("dify_smoke_completion", language), metrics.get("completion_status") or t("dify_smoke_unknown", language))]
     if result.get("errors"):
-        lines.extend(["", "Errors:"])
+        lines.extend(["", t("dify_smoke_errors", language)])
         lines.extend("- {0}".format(item) for item in result["errors"])
     if result.get("warnings"):
-        lines.extend(["", "Notes:"])
+        lines.extend(["", t("dify_smoke_notes", language)])
         lines.extend("- {0}".format(item) for item in result["warnings"])
-    lines.extend(["", "Note: This is a bounded smoke test, not a benchmark."])
+    lines.extend(["", t("dify_smoke_note", language)])
     return "\n".join(lines)
 
 
