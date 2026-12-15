@@ -15,6 +15,7 @@ from inferdoctor.core.openai_compatible import (
     extract_chat_text,
     list_models,
 )
+from inferdoctor.i18n import t
 
 
 PROVIDER_CHECK_SCHEMA_VERSION = "inferdoctor.provider.check.v1"
@@ -533,52 +534,92 @@ def run_provider_check(
     return result
 
 
-def render_provider_list(providers: Sequence[ProviderPreset]) -> str:
-    lines = ["InferDoctor Provider Presets", "============================="]
+def render_provider_list(
+    providers: Sequence[ProviderPreset], language: str = "auto"
+) -> str:
+    lines = [t("provider_list_title", language), "============================="]
     for provider in providers:
         lines.extend(
             [
                 "{0} ({1})".format(provider.id, provider.display_name),
-                "  protocol: {0}".format(provider.protocol),
-                "  base_url: {0}".format(redact_endpoint(provider.base_url)),
-                "  default_model: {0}".format(provider.default_model or "none"),
+                t("provider_list_protocol", language, protocol=provider.protocol),
+                t(
+                    "provider_list_base_url",
+                    language,
+                    base_url=redact_endpoint(provider.base_url),
+                ),
+                t(
+                    "provider_list_default_model",
+                    language,
+                    model=provider.default_model or t("provider_none", language),
+                ),
             ]
         )
     return "\n".join(lines)
 
 
-def render_provider_show(provider: ProviderPreset) -> str:
+def render_provider_show(provider: ProviderPreset, language: str = "auto") -> str:
     data = provider.to_dict()
     fields = (
         "id", "display_name", "protocol", "base_url", "docs_url", "signup_url",
         "partner_url", "api_key_env", "default_model", "capabilities",
     )
-    lines = ["InferDoctor Provider Preset", "==========================="]
+    lines = [t("provider_show_title", language), "==========================="]
     for field in fields:
         value = data[field]
         if field == "base_url":
             value = redact_endpoint(value)
         elif field == "capabilities":
             value = ", ".join(value)
-        lines.append("{0}: {1}".format(field, value if value is not None else "none"))
+        lines.append(
+            "{0}: {1}".format(
+                field, value if value is not None else t("provider_none", language)
+            )
+        )
     return "\n".join(lines)
 
 
-def render_provider_check(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_provider_check(
+    result: Dict[str, Any], output_format: str = "console", language: str = "auto"
+) -> str:
     if output_format == "json":
         return json.dumps(result, indent=2, sort_keys=True, ensure_ascii=False)
     provider = result.get("provider") or {}
     metrics = result.get("metrics") or {}
+    unknown = t("provider_unknown", language)
     lines = [
-        "InferDoctor Provider Check",
+        t("provider_check_title", language),
         "==========================",
-        "Provider: {0} ({1})".format(provider.get("display_name", "unknown"), provider.get("id", "unknown")),
-        "Status: {0}".format(result.get("status") or "UNKNOWN"),
-        "Endpoint: {0}".format(result.get("endpoint") or "unknown"),
-        "Model: {0}".format(result.get("model") or "not configured"),
-        "API key env: {0} ({1})".format(result.get("api_key_env") or "none", "present" if result.get("api_key_present") else "missing"),
+        t(
+            "provider_check_provider",
+            language,
+            display_name=provider.get("display_name", unknown),
+            id=provider.get("id", unknown),
+        ),
+        t("provider_check_status", language, status=result.get("status") or "UNKNOWN"),
+        t(
+            "provider_check_endpoint",
+            language,
+            endpoint=result.get("endpoint") or unknown,
+        ),
+        t(
+            "provider_check_model",
+            language,
+            model=result.get("model") or t("provider_check_model_not_configured", language),
+        ),
+        t(
+            "provider_check_api_key_env",
+            language,
+            env=result.get("api_key_env") or t("provider_none", language),
+            presence=t(
+                "provider_check_key_present"
+                if result.get("api_key_present")
+                else "provider_check_key_missing",
+                language,
+            ),
+        ),
         "",
-        "Checks:",
+        t("provider_check_checks", language),
     ]
     for item in result.get("checks") or []:
         lines.append("- [{0}] {1}: {2}".format(item.get("status", "UNKNOWN"), item.get("name", "check"), item.get("summary", "")))
@@ -587,11 +628,23 @@ def render_provider_check(result: Dict[str, Any], output_format: str = "console"
     lines.extend(
         [
             "",
-            "Metrics:",
-            "- TTFT: {0}".format("UNKNOWN" if ttft is None else "{0} ms".format(ttft)),
-            "- Total latency: {0}".format("UNKNOWN" if latency is None else "{0} ms".format(latency)),
-            "- Pricing: {0}".format((result.get("pricing") or {}).get("status") or "UNKNOWN"),
-            "- Response content retained: no",
+            t("provider_check_metrics", language),
+            t(
+                "provider_check_ttft",
+                language,
+                value="UNKNOWN" if ttft is None else "{0} ms".format(ttft),
+            ),
+            t(
+                "provider_check_total_latency",
+                language,
+                value="UNKNOWN" if latency is None else "{0} ms".format(latency),
+            ),
+            t(
+                "provider_check_pricing",
+                language,
+                status=(result.get("pricing") or {}).get("status") or "UNKNOWN",
+            ),
+            t("provider_check_content_retained", language),
         ]
     )
     return "\n".join(lines)
