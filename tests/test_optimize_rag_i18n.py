@@ -176,8 +176,9 @@ def test_optimize_rag_cli_accepts_language_flag(capsys):
     assert "RAG UX 优化建议" in output
     assert "当前情况：" in output
     # Supplied values stay literal; advisor-generated data localizes
-    # together with the frame under an explicit language.
-    assert "- Documents: 1000" in output
+    # together with the frame under an explicit language, including the
+    # situation field labels (Issue #42 ruling, Q3).
+    assert "- 文档数：1000" in output
     assert "- 此命令不运行检索、嵌入、重排序器或模型推理。" in output
 
 

@@ -222,8 +222,9 @@ def test_optimize_endpoint_cli_accepts_language_flag(capsys):
     assert exit_code == 0
     assert "端点 UX 优化建议" in output
     assert "当前情况：" in output
-    # Advisor-generated data stays verbatim.
-    assert "- Runtime: vllm" in output
+    # Advisor-generated data localizes under an explicit language,
+    # including the situation field labels (Issue #42 ruling, Q3).
+    assert "- 运行时：vllm" in output
 
 
 def test_optimize_endpoint_cli_accepts_global_language_flag(capsys):

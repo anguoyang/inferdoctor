@@ -53,6 +53,32 @@ def _fmt_rag(value: Optional[float], unit: str, language: str) -> str:
     return _fmt(value, unit)
 
 
+def _labeled_block(
+    language: str,
+    observation: str,
+    impact: str,
+    action: str,
+    next_command: str,
+    limitation: str,
+) -> str:
+    # The five quick-win block labels are presentation-only: each block is
+    # assembled from the same five structural slots in a fixed order in
+    # every language, and nothing parses a block back by its label text
+    # (render_optimization_report splits blocks by lines, never by label),
+    # so the labels localize with the report language (hub Issue #42
+    # ruling, question 3 / design section 7-5). The next_command value
+    # itself stays literal; only its label localizes.
+    return "\n".join(
+        [
+            t("optimize_data_label_observation", language, value=observation),
+            t("optimize_data_label_impact", language, value=impact),
+            t("optimize_data_label_action", language, value=action),
+            t("optimize_data_label_next", language, value=next_command),
+            t("optimize_data_label_limitation", language, value=limitation),
+        ]
+    )
+
+
 def advise_endpoint(
     runtime: Optional[str] = None,
     vram_gib: Optional[float] = None,
@@ -73,42 +99,75 @@ def advise_endpoint(
     # The default stays pinned to "en" (not "auto"), matching the estimate
     # generators: unwired callers keep byte-identical English output in
     # every locale, and the CLI dispatch passes its resolved language
-    # explicitly. Only advisor-authored text is localized; the situation
+    # explicitly. Advisor-authored text localizes, and so do the situation
     # field labels and the quick-win block labels (Observation:/Impact:/
-    # Action:/Next:/Limitation:) stay as English structural prefixes, and
-    # commands, runtime names, and supplied values stay literal.
+    # Action:/Next:/Limitation:) — the labels are presentation-only and
+    # are never parsed back (hub Issue #42 ruling, question 3). Commands,
+    # runtime names, and supplied values stay literal.
     runtime_label = runtime or "openai-compatible"
     size_b = _model_size_number(model_size)
     situation = [
-        "Runtime: {0}".format(runtime_label),
-        "VRAM: {0}".format(_fmt_endpoint(vram_gib, " GiB", language)),
-        "Model size: {0}".format(model_size or t("optimize_data_not_provided", language)),
-        "Quantization: {0}".format(quant or t("optimize_data_not_provided", language)),
-        "Streaming: {0}".format(
-            t("optimize_data_streaming_enabled", language)
+        t("optimize_data_label_runtime", language, value=runtime_label),
+        t("optimize_data_label_vram", language, value=_fmt_endpoint(vram_gib, " GiB", language)),
+        t(
+            "optimize_data_label_model_size",
+            language,
+            value=model_size or t("optimize_data_not_provided", language),
+        ),
+        t(
+            "optimize_data_label_quantization",
+            language,
+            value=quant or t("optimize_data_not_provided", language),
+        ),
+        t(
+            "optimize_data_label_streaming",
+            language,
+            value=t("optimize_data_streaming_enabled", language)
             if streaming
-            else t("optimize_data_streaming_not_provided", language)
+            else t("optimize_data_streaming_not_provided", language),
         ),
-        "Observed TTFT: {0}".format(_fmt_endpoint(ttft, "s", language)),
-        "Observed TPS: {0}".format(_fmt_endpoint(tps, " tok/s", language)),
-        "Observed total latency: {0}".format(_fmt_endpoint(latency, "s", language)),
-        "Context tokens: {0}".format(
-            context_tokens if context_tokens is not None else t("optimize_data_not_provided", language)
+        t("optimize_data_label_observed_ttft", language, value=_fmt_endpoint(ttft, "s", language)),
+        t("optimize_data_label_observed_tps", language, value=_fmt_endpoint(tps, " tok/s", language)),
+        t(
+            "optimize_data_label_observed_total_latency",
+            language,
+            value=_fmt_endpoint(latency, "s", language),
         ),
-        "TTFT variance: {0}".format(_fmt_endpoint(ttft_variance, "x", language)),
-        "Containerized: {0}".format(
-            t("optimize_data_yes", language) if containerized else t("optimize_data_not_provided_or_no", language)
+        t(
+            "optimize_data_label_context_tokens",
+            language,
+            value=context_tokens
+            if context_tokens is not None
+            else t("optimize_data_not_provided", language),
         ),
-        "Docker involved: {0}".format(
-            t("optimize_data_yes", language) if docker else t("optimize_data_not_provided_or_no", language)
+        t("optimize_data_label_ttft_variance", language, value=_fmt_endpoint(ttft_variance, "x", language)),
+        t(
+            "optimize_data_label_containerized",
+            language,
+            value=t("optimize_data_yes", language)
+            if containerized
+            else t("optimize_data_not_provided_or_no", language),
         ),
-        "Cold start observed: {0}".format(
-            t("optimize_data_yes", language) if cold_start else t("optimize_data_not_provided_or_no", language)
+        t(
+            "optimize_data_label_docker_involved",
+            language,
+            value=t("optimize_data_yes", language)
+            if docker
+            else t("optimize_data_not_provided_or_no", language),
         ),
-        "CPU fallback suspected: {0}".format(
-            t("optimize_data_yes", language)
+        t(
+            "optimize_data_label_cold_start_observed",
+            language,
+            value=t("optimize_data_yes", language)
+            if cold_start
+            else t("optimize_data_not_provided_or_no", language),
+        ),
+        t(
+            "optimize_data_label_cpu_fallback_suspected",
+            language,
+            value=t("optimize_data_yes", language)
             if cpu_fallback_suspected
-            else t("optimize_data_not_provided_or_no", language)
+            else t("optimize_data_not_provided_or_no", language),
         ),
     ]
     bottlenecks: List[str] = []
@@ -119,13 +178,7 @@ def advise_endpoint(
         recommendations.append(
             (
                 priority,
-                "Observation: {0}\nImpact: {1}\nAction: {2}\nNext: {3}\nLimitation: {4}".format(
-                    observation,
-                    impact,
-                    action,
-                    next_command,
-                    limitation,
-                ),
+                _labeled_block(language, observation, impact, action, next_command, limitation),
             )
         )
 
@@ -271,14 +324,12 @@ def advise_endpoint(
     quick_wins = [item for _, item in sorted(recommendations, key=lambda pair: pair[0])[:5]]
     if not quick_wins:
         quick_wins.append(
-            "Observation: {0}\n"
-            "Impact: {1}\n"
-            "Action: {2}\n"
-            "Next: inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model\n"
-            "Limitation: {3}".format(
+            _labeled_block(
+                language,
                 t("optimize_data_fallback_obs", language),
                 t("optimize_data_fallback_impact", language),
                 t("optimize_data_fallback_action", language),
+                "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model",
                 t("optimize_data_fallback_limitation", language),
             )
         )
@@ -317,35 +368,80 @@ def advise_rag(
     # The default stays pinned to "en" (not "auto"), matching
     # advise_endpoint: unwired callers keep byte-identical English output
     # in every locale, and the CLI dispatch passes its resolved language
-    # explicitly. Only advisor-authored text is localized; the situation
+    # explicitly. Advisor-authored text localizes, and so do the situation
     # field labels and the quick-win block labels (Observation:/Impact:/
-    # Action:/Next:/Limitation:) stay as English structural prefixes, and
-    # commands and supplied values stay literal.
+    # Action:/Next:/Limitation:) — the labels are presentation-only and
+    # are never parsed back (hub Issue #42 ruling, question 3). Commands
+    # and supplied values stay literal.
     not_provided = t("optimize_data_not_provided", language)
     situation = [
-        "Documents: {0}".format(docs if docs is not None else not_provided),
-        "Chunks: {0}".format(chunks if chunks is not None else not_provided),
-        "top_k: {0}".format(top_k if top_k is not None else not_provided),
-        "Rerank: {0}".format(
-            t("optimize_rag_data_enabled", language)
+        t(
+            "optimize_rag_data_label_documents",
+            language,
+            value=docs if docs is not None else not_provided,
+        ),
+        t(
+            "optimize_rag_data_label_chunks",
+            language,
+            value=chunks if chunks is not None else not_provided,
+        ),
+        t(
+            "optimize_rag_data_label_top_k",
+            language,
+            value=top_k if top_k is not None else not_provided,
+        ),
+        t(
+            "optimize_rag_data_label_rerank",
+            language,
+            value=t("optimize_rag_data_enabled", language)
             if rerank
-            else t("optimize_rag_data_not_provided_disabled", language)
+            else t("optimize_rag_data_not_provided_disabled", language),
         ),
-        "Retrieval latency: {0}".format(_fmt_rag(retrieval_ms, "ms", language)),
-        "Rerank latency: {0}".format(_fmt_rag(rerank_ms, "ms", language)),
-        "Embedding/query encoding latency: {0}".format(_fmt_rag(embedding_ms, "ms", language)),
-        "Metadata filtering latency: {0}".format(_fmt_rag(filter_ms, "ms", language)),
-        "Document loading latency: {0}".format(_fmt_rag(doc_load_ms, "ms", language)),
-        "Context assembly latency: {0}".format(_fmt_rag(context_build_ms, "ms", language)),
-        "Generation completion latency: {0}".format(_fmt_rag(generation_ms, "ms", language)),
-        "Observed TTFT: {0}".format(_fmt_rag(ttft, "s", language)),
-        "Streaming: {0}".format(
-            t("optimize_rag_data_enabled", language)
+        t(
+            "optimize_rag_data_label_retrieval_latency",
+            language,
+            value=_fmt_rag(retrieval_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_rerank_latency",
+            language,
+            value=_fmt_rag(rerank_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_embedding_latency",
+            language,
+            value=_fmt_rag(embedding_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_filter_latency",
+            language,
+            value=_fmt_rag(filter_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_doc_load_latency",
+            language,
+            value=_fmt_rag(doc_load_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_context_assembly_latency",
+            language,
+            value=_fmt_rag(context_build_ms, "ms", language),
+        ),
+        t(
+            "optimize_rag_data_label_generation_latency",
+            language,
+            value=_fmt_rag(generation_ms, "ms", language),
+        ),
+        t("optimize_data_label_observed_ttft", language, value=_fmt_rag(ttft, "s", language)),
+        t(
+            "optimize_data_label_streaming",
+            language,
+            value=t("optimize_rag_data_enabled", language)
             if streaming
-            else t("optimize_data_streaming_not_provided", language)
+            else t("optimize_data_streaming_not_provided", language),
         ),
-        "Model size: {0}".format(model_size or not_provided),
-        "VRAM: {0}".format(_fmt_rag(vram_gib, " GiB", language)),
+        t("optimize_data_label_model_size", language, value=model_size or not_provided),
+        t("optimize_data_label_vram", language, value=_fmt_rag(vram_gib, " GiB", language)),
     ]
     bottlenecks: List[str] = []
     quick_wins: List[str] = []
@@ -368,7 +464,7 @@ def advise_rag(
                 "{0} {1:.0f}%".format(name, value * 100 / total_ms)
                 for name, value in sorted(provided_stages.items(), key=lambda item: item[1], reverse=True)
             )
-            situation.append("Latency budget (user-provided): {0}".format(breakdown))
+            situation.append(t("optimize_rag_data_label_latency_budget", language, value=breakdown))
             largest_name, largest_value = max(provided_stages.items(), key=lambda item: item[1])
             bottlenecks.append(
                 t(
@@ -378,37 +474,37 @@ def advise_rag(
                     ms="{0:g}".format(largest_value),
                 )
             )
-            quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms {3:g} --ttft {4}\nLimitation: {5}".format(t("optimize_rag_data_largest_obs", language, stage=largest_name), t("optimize_rag_data_largest_impact", language), t("optimize_rag_data_largest_action", language), retrieval_ms or 0, _fmt(ttft) if ttft is not None else "2.5", t("optimize_rag_data_largest_limitation", language)))
+            quick_wins.append(_labeled_block(language, t("optimize_rag_data_largest_obs", language, stage=largest_name), t("optimize_rag_data_largest_impact", language), t("optimize_rag_data_largest_action", language), "inferdoctor optimize rag --retrieval-ms {0:g} --ttft {1}".format(retrieval_ms or 0, _fmt(ttft) if ttft is not None else "2.5"), t("optimize_rag_data_largest_limitation", language)))
 
     if not streaming:
         bottlenecks.append(t("optimize_rag_data_streaming_impact", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model\nLimitation: {3}".format(t("optimize_rag_data_streaming_obs", language), t("optimize_rag_data_streaming_impact", language), t("optimize_rag_data_streaming_action", language), t("optimize_rag_data_streaming_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_streaming_obs", language), t("optimize_rag_data_streaming_impact", language), t("optimize_rag_data_streaming_action", language), "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model", t("optimize_rag_data_streaming_limitation", language)))
     if retrieval_ms is not None and retrieval_ms > 500:
         bottlenecks.append(t("optimize_rag_data_retrieval_bottleneck", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms {3:g} --streaming\nLimitation: {4}".format(t("optimize_rag_data_retrieval_obs", language), t("optimize_rag_data_retrieval_impact", language), t("optimize_rag_data_retrieval_action", language), retrieval_ms, t("optimize_rag_data_retrieval_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_retrieval_obs", language), t("optimize_rag_data_retrieval_impact", language), t("optimize_rag_data_retrieval_action", language), "inferdoctor optimize rag --retrieval-ms {0:g} --streaming".format(retrieval_ms), t("optimize_rag_data_retrieval_limitation", language)))
     if rerank or (rerank_ms is not None and rerank_ms > 0):
         if rerank_ms is not None and rerank_ms > 800:
             bottlenecks.append(t("optimize_rag_data_rerank_bottleneck", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --rerank-ms {3}\nLimitation: {4}".format(t("optimize_rag_data_rerank_obs", language), t("optimize_rag_data_rerank_impact", language), t("optimize_rag_data_rerank_action", language), _fmt(rerank_ms, "ms"), t("optimize_rag_data_rerank_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_rerank_obs", language), t("optimize_rag_data_rerank_impact", language), t("optimize_rag_data_rerank_action", language), "inferdoctor optimize rag --rerank-ms {0}".format(_fmt(rerank_ms, "ms")), t("optimize_rag_data_rerank_limitation", language)))
     if top_k is not None and top_k > 6:
         bottlenecks.append(t("optimize_rag_data_top_k_bottleneck", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --top-k 4 --streaming\nLimitation: {3}".format(t("optimize_rag_data_top_k_obs", language), t("optimize_rag_data_top_k_impact", language), t("optimize_rag_data_top_k_action", language), t("optimize_rag_data_top_k_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_top_k_obs", language), t("optimize_rag_data_top_k_impact", language), t("optimize_rag_data_top_k_action", language), "inferdoctor optimize rag --top-k 4 --streaming", t("optimize_rag_data_top_k_limitation", language)))
     if chunks is not None and chunks > 3000:
         bottlenecks.append(t("optimize_rag_data_chunks_bottleneck", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --chunks {3} --top-k {4}\nLimitation: {5}".format(t("optimize_rag_data_chunks_obs", language), t("optimize_rag_data_chunks_impact", language), t("optimize_rag_data_chunks_action", language), chunks, top_k or 4, t("optimize_rag_data_chunks_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_chunks_obs", language), t("optimize_rag_data_chunks_impact", language), t("optimize_rag_data_chunks_action", language), "inferdoctor optimize rag --chunks {0} --top-k {1}".format(chunks, top_k or 4), t("optimize_rag_data_chunks_limitation", language)))
     if ttft is not None and ttft > 2.0:
         bottlenecks.append(t("optimize_rag_data_ttft_bottleneck", language))
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize endpoint --streaming --ttft {3:g}\nLimitation: {4}".format(t("optimize_rag_data_ttft_obs", language), t("optimize_rag_data_ttft_impact", language), t("optimize_rag_data_ttft_action", language), ttft, t("optimize_rag_data_ttft_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_ttft_obs", language), t("optimize_rag_data_ttft_impact", language), t("optimize_rag_data_ttft_action", language), "inferdoctor optimize endpoint --streaming --ttft {0:g}".format(ttft), t("optimize_rag_data_ttft_limitation", language)))
     if model_size and vram_gib:
         size_b = _model_size_number(model_size)
         if size_b and size_b >= 14 and vram_gib < 16:
             bottlenecks.append(t("optimize_rag_data_model_bottleneck", language))
-            quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor model fit --size {3} --quant q4 --vram {4:g}\nLimitation: {5}".format(t("optimize_rag_data_model_obs", language), t("optimize_rag_data_model_impact", language), t("optimize_rag_data_model_action", language), model_size, vram_gib, t("optimize_rag_data_model_limitation", language)))
+            quick_wins.append(_labeled_block(language, t("optimize_rag_data_model_obs", language), t("optimize_rag_data_model_impact", language), t("optimize_rag_data_model_action", language), "inferdoctor model fit --size {0} --quant q4 --vram {1:g}".format(model_size, vram_gib), t("optimize_rag_data_model_limitation", language)))
 
     if not bottlenecks:
         bottlenecks.append(t("optimize_rag_data_no_bottleneck", language))
     if not quick_wins:
-        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms 700 --ttft 2.5 --streaming\nLimitation: {3}".format(t("optimize_rag_data_fallback_obs", language), t("optimize_rag_data_fallback_impact", language), t("optimize_rag_data_fallback_action", language), t("optimize_rag_data_fallback_limitation", language)))
+        quick_wins.append(_labeled_block(language, t("optimize_rag_data_fallback_obs", language), t("optimize_rag_data_fallback_impact", language), t("optimize_rag_data_fallback_action", language), "inferdoctor optimize rag --retrieval-ms 700 --ttft 2.5 --streaming", t("optimize_rag_data_fallback_limitation", language)))
 
     next_commands = [
         "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model",
