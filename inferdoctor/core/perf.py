@@ -730,6 +730,10 @@ def _fmt_optional(value: Optional[float]) -> str:
 
 
 def render_perf_result(result: PerfResult, language: str = "auto") -> str:
+    # Deferred import: experience imports PerfResult from this module, so the
+    # render-time localizers cannot be imported at module level.
+    from inferdoctor.core.experience import localize_profile_explanation, localize_profile_text
+
     lines = [
         t("perf_title", language),
         "=" * 57,
@@ -754,7 +758,13 @@ def render_perf_result(result: PerfResult, language: str = "auto") -> str:
         t("perf_confidence", language, confidence=result.confidence),
     ]
     if result.experience_explanation:
-        lines.append(t("perf_why", language, explanation=result.experience_explanation))
+        lines.append(
+            t(
+                "perf_why",
+                language,
+                explanation=localize_profile_explanation(result.experience_explanation, language),
+            )
+        )
     if result.aggregate_metrics:
         lines.extend(
             [
@@ -784,7 +794,7 @@ def render_perf_result(result: PerfResult, language: str = "auto") -> str:
         )
     if result.warnings:
         lines.extend(["", t("perf_warnings", language)])
-        lines.extend("- {0}".format(item) for item in result.warnings)
+        lines.extend("- {0}".format(localize_profile_text(item, language)) for item in result.warnings)
     if result.errors:
         lines.extend(["", t("perf_errors", language)])
         lines.extend("- {0}".format(item) for item in result.errors[:3])
@@ -813,7 +823,7 @@ def render_perf_result(result: PerfResult, language: str = "auto") -> str:
             )
     lines.extend(["", t("perf_top_suggestions", language)])
     for index, suggestion in enumerate(result.suggestions[:5], start=1):
-        lines.append("{0}. {1}".format(index, suggestion))
+        lines.append("{0}. {1}".format(index, localize_profile_text(suggestion, language)))
     lines.extend(["", t("perf_note", language)])
     return "\n".join(lines)
 
@@ -878,6 +888,10 @@ def render_perf_json(result: PerfResult) -> str:
 
 
 def render_perf_markdown(result: PerfResult, language: str = "auto") -> str:
+    # Deferred import: experience imports PerfResult from this module, so the
+    # render-time localizers cannot be imported at module level.
+    from inferdoctor.core.experience import localize_profile_text
+
     lines = [
         t("perf_markdown_title", language),
         "",
@@ -908,12 +922,12 @@ def render_perf_markdown(result: PerfResult, language: str = "auto") -> str:
         "",
     ]
     lines.extend(
-        "{0}. {1}".format(index, item)
+        "{0}. {1}".format(index, localize_profile_text(item, language))
         for index, item in enumerate(result.suggestions[:5], start=1)
     )
     if result.warnings:
         lines.extend(["", t("perf_markdown_section_warnings", language), ""])
-        lines.extend("- {0}".format(item) for item in result.warnings)
+        lines.extend("- {0}".format(localize_profile_text(item, language)) for item in result.warnings)
     if result.errors:
         lines.extend(["", t("perf_markdown_section_errors", language), ""])
         lines.extend("- {0}".format(item) for item in result.errors[:5])
