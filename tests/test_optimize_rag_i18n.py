@@ -175,9 +175,10 @@ def test_optimize_rag_cli_accepts_language_flag(capsys):
     assert exit_code == 0
     assert "RAG UX 优化建议" in output
     assert "当前情况：" in output
-    # Advisor-generated data stays verbatim.
+    # Supplied values stay literal; advisor-generated data localizes
+    # together with the frame under an explicit language.
     assert "- Documents: 1000" in output
-    assert "- This command does not run retrieval, embeddings, rerankers, or model inference." in output
+    assert "- 此命令不运行检索、嵌入、重排序器或模型推理。" in output
 
 
 def test_optimize_rag_cli_accepts_global_language_flag(capsys):

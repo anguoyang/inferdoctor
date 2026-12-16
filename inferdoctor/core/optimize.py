@@ -37,7 +37,17 @@ def _fmt(value: Optional[float], unit: str = "") -> str:
 def _fmt_endpoint(value: Optional[float], unit: str, language: str) -> str:
     # advise_endpoint-only variant of _fmt: the missing-value placeholder is
     # advisor-generated text, so it follows the requested language. _fmt
-    # itself is shared with advise_rag and stays untouched.
+    # itself stays untouched and is still used for command strings, whose
+    # placeholders are literal in every language.
+    if value is None:
+        return t("optimize_data_not_provided", language)
+    return _fmt(value, unit)
+
+
+def _fmt_rag(value: Optional[float], unit: str, language: str) -> str:
+    # advise_rag-only variant of _fmt, mirroring _fmt_endpoint: the
+    # missing-value placeholder in situation lines follows the requested
+    # language; _fmt itself stays literal for command strings.
     if value is None:
         return t("optimize_data_not_provided", language)
     return _fmt(value, unit)
@@ -302,36 +312,53 @@ def advise_rag(
     streaming: bool = False,
     model_size: Optional[str] = None,
     vram_gib: Optional[float] = None,
+    language: str = "en",
 ) -> OptimizationReport:
+    # The default stays pinned to "en" (not "auto"), matching
+    # advise_endpoint: unwired callers keep byte-identical English output
+    # in every locale, and the CLI dispatch passes its resolved language
+    # explicitly. Only advisor-authored text is localized; the situation
+    # field labels and the quick-win block labels (Observation:/Impact:/
+    # Action:/Next:/Limitation:) stay as English structural prefixes, and
+    # commands and supplied values stay literal.
+    not_provided = t("optimize_data_not_provided", language)
     situation = [
-        "Documents: {0}".format(docs if docs is not None else "not provided"),
-        "Chunks: {0}".format(chunks if chunks is not None else "not provided"),
-        "top_k: {0}".format(top_k if top_k is not None else "not provided"),
-        "Rerank: {0}".format("enabled" if rerank else "not provided / disabled"),
-        "Retrieval latency: {0}".format(_fmt(retrieval_ms, "ms")),
-        "Rerank latency: {0}".format(_fmt(rerank_ms, "ms")),
-        "Embedding/query encoding latency: {0}".format(_fmt(embedding_ms, "ms")),
-        "Metadata filtering latency: {0}".format(_fmt(filter_ms, "ms")),
-        "Document loading latency: {0}".format(_fmt(doc_load_ms, "ms")),
-        "Context assembly latency: {0}".format(_fmt(context_build_ms, "ms")),
-        "Generation completion latency: {0}".format(_fmt(generation_ms, "ms")),
-        "Observed TTFT: {0}".format(_fmt(ttft, "s")),
-        "Streaming: {0}".format("enabled" if streaming else "not provided / possibly disabled"),
-        "Model size: {0}".format(model_size or "not provided"),
-        "VRAM: {0}".format(_fmt(vram_gib, " GiB")),
+        "Documents: {0}".format(docs if docs is not None else not_provided),
+        "Chunks: {0}".format(chunks if chunks is not None else not_provided),
+        "top_k: {0}".format(top_k if top_k is not None else not_provided),
+        "Rerank: {0}".format(
+            t("optimize_rag_data_enabled", language)
+            if rerank
+            else t("optimize_rag_data_not_provided_disabled", language)
+        ),
+        "Retrieval latency: {0}".format(_fmt_rag(retrieval_ms, "ms", language)),
+        "Rerank latency: {0}".format(_fmt_rag(rerank_ms, "ms", language)),
+        "Embedding/query encoding latency: {0}".format(_fmt_rag(embedding_ms, "ms", language)),
+        "Metadata filtering latency: {0}".format(_fmt_rag(filter_ms, "ms", language)),
+        "Document loading latency: {0}".format(_fmt_rag(doc_load_ms, "ms", language)),
+        "Context assembly latency: {0}".format(_fmt_rag(context_build_ms, "ms", language)),
+        "Generation completion latency: {0}".format(_fmt_rag(generation_ms, "ms", language)),
+        "Observed TTFT: {0}".format(_fmt_rag(ttft, "s", language)),
+        "Streaming: {0}".format(
+            t("optimize_rag_data_enabled", language)
+            if streaming
+            else t("optimize_data_streaming_not_provided", language)
+        ),
+        "Model size: {0}".format(model_size or not_provided),
+        "VRAM: {0}".format(_fmt_rag(vram_gib, " GiB", language)),
     ]
     bottlenecks: List[str] = []
     quick_wins: List[str] = []
 
     stages = {
-        "query preprocessing / embedding": embedding_ms,
-        "vector retrieval": retrieval_ms,
-        "metadata filtering": filter_ms,
-        "rerank": rerank_ms,
-        "document loading": doc_load_ms,
-        "context assembly": context_build_ms,
-        "LLM TTFT": (ttft * 1000 if ttft is not None else None),
-        "streamed generation / completion": generation_ms,
+        t("optimize_rag_data_stage_embedding", language): embedding_ms,
+        t("optimize_rag_data_stage_retrieval", language): retrieval_ms,
+        t("optimize_rag_data_stage_filter", language): filter_ms,
+        t("optimize_rag_data_stage_rerank", language): rerank_ms,
+        t("optimize_rag_data_stage_doc_load", language): doc_load_ms,
+        t("optimize_rag_data_stage_context", language): context_build_ms,
+        t("optimize_rag_data_stage_ttft", language): (ttft * 1000 if ttft is not None else None),
+        t("optimize_rag_data_stage_generation", language): generation_ms,
     }
     provided_stages = {name: value for name, value in stages.items() if value is not None}
     if provided_stages:
@@ -343,38 +370,45 @@ def advise_rag(
             )
             situation.append("Latency budget (user-provided): {0}".format(breakdown))
             largest_name, largest_value = max(provided_stages.items(), key=lambda item: item[1])
-            bottlenecks.append("{0} is the largest supplied stage at {1:g}ms.".format(largest_name, largest_value))
-            quick_wins.append("Observation: {0} dominates the user-provided latency budget.\nImpact: Users feel this delay before or during answer generation.\nAction: Add stage-level progress messages and optimize this stage first.\nNext: inferdoctor optimize rag --retrieval-ms {1:g} --ttft {2}\nLimitation: These percentages use only values supplied by the user; InferDoctor did not profile the pipeline.".format(largest_name, retrieval_ms or 0, _fmt(ttft) if ttft is not None else "2.5"))
+            bottlenecks.append(
+                t(
+                    "optimize_rag_data_largest_bottleneck",
+                    language,
+                    stage=largest_name,
+                    ms="{0:g}".format(largest_value),
+                )
+            )
+            quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms {3:g} --ttft {4}\nLimitation: {5}".format(t("optimize_rag_data_largest_obs", language, stage=largest_name), t("optimize_rag_data_largest_impact", language), t("optimize_rag_data_largest_action", language), retrieval_ms or 0, _fmt(ttft) if ttft is not None else "2.5", t("optimize_rag_data_largest_limitation", language)))
 
     if not streaming:
-        bottlenecks.append("Users may see a blank wait during retrieval and generation.")
-        quick_wins.append("Observation: Streaming/progress is not confirmed.\nImpact: Users may see a blank wait during retrieval and generation.\nAction: Enable SSE/streaming and show retrieval progress before generation starts.\nNext: inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model\nLimitation: This command does not verify your frontend progress UI.")
+        bottlenecks.append(t("optimize_rag_data_streaming_impact", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model\nLimitation: {3}".format(t("optimize_rag_data_streaming_obs", language), t("optimize_rag_data_streaming_impact", language), t("optimize_rag_data_streaming_action", language), t("optimize_rag_data_streaming_limitation", language)))
     if retrieval_ms is not None and retrieval_ms > 500:
-        bottlenecks.append("Retrieval latency is noticeable before generation begins.")
-        quick_wins.append("Observation: Retrieval latency is noticeable.\nImpact: Users wait before the model can start generating.\nAction: Cache embeddings, pre-load the index, and show a searching-documents progress event.\nNext: inferdoctor optimize rag --retrieval-ms {0:g} --streaming\nLimitation: InferDoctor does not inspect your vector database or index.".format(retrieval_ms))
+        bottlenecks.append(t("optimize_rag_data_retrieval_bottleneck", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms {3:g} --streaming\nLimitation: {4}".format(t("optimize_rag_data_retrieval_obs", language), t("optimize_rag_data_retrieval_impact", language), t("optimize_rag_data_retrieval_action", language), retrieval_ms, t("optimize_rag_data_retrieval_limitation", language)))
     if rerank or (rerank_ms is not None and rerank_ms > 0):
         if rerank_ms is not None and rerank_ms > 800:
-            bottlenecks.append("Reranking is adding significant pre-generation delay.")
-        quick_wins.append("Observation: Reranking is in the request path.\nImpact: Rerank latency delays the first generated token.\nAction: Rerank fewer candidates, make rerank optional, or skip rerank for demos that do not need it.\nNext: inferdoctor optimize rag --rerank-ms {0}\nLimitation: Disabling rerank may reduce answer quality for hard queries.".format(_fmt(rerank_ms, "ms")))
+            bottlenecks.append(t("optimize_rag_data_rerank_bottleneck", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --rerank-ms {3}\nLimitation: {4}".format(t("optimize_rag_data_rerank_obs", language), t("optimize_rag_data_rerank_impact", language), t("optimize_rag_data_rerank_action", language), _fmt(rerank_ms, "ms"), t("optimize_rag_data_rerank_limitation", language)))
     if top_k is not None and top_k > 6:
-        bottlenecks.append("top_k is high; too many chunks can inflate prompt size and hurt TTFT.")
-        quick_wins.append("Observation: top_k is high.\nImpact: Too many chunks inflate prompt size, citations, and TTFT.\nAction: Start with top_k=4 or top_k=5, then increase only if answer quality needs it.\nNext: inferdoctor optimize rag --top-k 4 --streaming\nLimitation: Some corpora need higher recall; validate answer quality.")
+        bottlenecks.append(t("optimize_rag_data_top_k_bottleneck", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --top-k 4 --streaming\nLimitation: {3}".format(t("optimize_rag_data_top_k_obs", language), t("optimize_rag_data_top_k_impact", language), t("optimize_rag_data_top_k_action", language), t("optimize_rag_data_top_k_limitation", language)))
     if chunks is not None and chunks > 3000:
-        bottlenecks.append("Large chunk counts can slow retrieval if the index is not optimized or cached.")
-        quick_wins.append("Observation: Chunk count is large.\nImpact: Retrieval and duplicate/noisy chunks can slow context construction.\nAction: Check chunk size, deduplicate chunks, cache the index, and avoid too many citations.\nNext: inferdoctor optimize rag --chunks {0} --top-k {1}\nLimitation: Chunk count alone does not prove retrieval is slow.".format(chunks, top_k or 4))
+        bottlenecks.append(t("optimize_rag_data_chunks_bottleneck", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --chunks {3} --top-k {4}\nLimitation: {5}".format(t("optimize_rag_data_chunks_obs", language), t("optimize_rag_data_chunks_impact", language), t("optimize_rag_data_chunks_action", language), chunks, top_k or 4, t("optimize_rag_data_chunks_limitation", language)))
     if ttft is not None and ttft > 2.0:
-        bottlenecks.append("Generation TTFT is high after retrieval.")
-        quick_wins.append("Observation: LLM TTFT is high after retrieval.\nImpact: Users may wait silently after documents are found.\nAction: Reduce context budget and prompt size, warm up the endpoint, and stream generation.\nNext: inferdoctor optimize endpoint --streaming --ttft {0:g}\nLimitation: TTFT depends on runtime cache state, model size, and prompt length.".format(ttft))
+        bottlenecks.append(t("optimize_rag_data_ttft_bottleneck", language))
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize endpoint --streaming --ttft {3:g}\nLimitation: {4}".format(t("optimize_rag_data_ttft_obs", language), t("optimize_rag_data_ttft_impact", language), t("optimize_rag_data_ttft_action", language), ttft, t("optimize_rag_data_ttft_limitation", language)))
     if model_size and vram_gib:
         size_b = _model_size_number(model_size)
         if size_b and size_b >= 14 and vram_gib < 16:
-            bottlenecks.append("The generation model may be large for the available VRAM.")
-            quick_wins.append("Observation: The generation model may be large for available VRAM.\nImpact: RAG adds context pressure on top of model memory needs.\nAction: Use a smaller or more aggressively quantized model for interactive RAG demos.\nNext: inferdoctor model fit --size {0} --quant q4 --vram {1:g}\nLimitation: This is a heuristic, not a benchmark.".format(model_size, vram_gib))
+            bottlenecks.append(t("optimize_rag_data_model_bottleneck", language))
+            quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor model fit --size {3} --quant q4 --vram {4:g}\nLimitation: {5}".format(t("optimize_rag_data_model_obs", language), t("optimize_rag_data_model_impact", language), t("optimize_rag_data_model_action", language), model_size, vram_gib, t("optimize_rag_data_model_limitation", language)))
 
     if not bottlenecks:
-        bottlenecks.append("No obvious RAG bottleneck from supplied metrics; measure retrieval and generation separately.")
+        bottlenecks.append(t("optimize_rag_data_no_bottleneck", language))
     if not quick_wins:
-        quick_wins.append("Observation: Stage metrics are missing.\nImpact: It is hard to know whether retrieval, rerank, context assembly, or generation is slow.\nAction: Add timestamps around retrieval, rerank, prompt assembly, TTFT, and total answer latency.\nNext: inferdoctor optimize rag --retrieval-ms 700 --ttft 2.5 --streaming\nLimitation: InferDoctor only uses the values you provide.")
+        quick_wins.append("Observation: {0}\nImpact: {1}\nAction: {2}\nNext: inferdoctor optimize rag --retrieval-ms 700 --ttft 2.5 --streaming\nLimitation: {3}".format(t("optimize_rag_data_fallback_obs", language), t("optimize_rag_data_fallback_impact", language), t("optimize_rag_data_fallback_action", language), t("optimize_rag_data_fallback_limitation", language)))
 
     next_commands = [
         "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model",
@@ -382,8 +416,8 @@ def advise_rag(
         "inferdoctor template create local-doc-qa --output ./local-doc-qa-demo",
     ]
     caveats = [
-        "This command does not run retrieval, embeddings, rerankers, or model inference.",
-        "RAG UX depends on corpus shape, chunking, index type, reranker, prompt budget, model runtime, and UI progress events.",
+        t("optimize_rag_data_caveat_no_execution", language),
+        t("optimize_rag_data_caveat_depends", language),
     ]
     return OptimizationReport("RAG UX Optimization Advice", situation, bottlenecks, quick_wins, next_commands, caveats)
 
@@ -393,8 +427,8 @@ def render_optimization_report(report: OptimizationReport, language: str = "en")
     # stays "en" (not "auto") so direct callers render byte-identical output
     # in every locale; both CLI dispatches pass the resolved language
     # explicitly. Only the frame is localized here; advisor-generated text
-    # carries whatever language the report was generated with (advise_endpoint
-    # accepts a language, advise_rag still generates English only).
+    # carries whatever language the report was generated with (both
+    # advise_endpoint and advise_rag accept a language).
     title = report.title
     if title == "Endpoint UX Optimization Advice":
         title = t("optimize_endpoint_title", language)

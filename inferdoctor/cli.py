@@ -1736,7 +1736,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             # whose default is pinned to English. Keep that default here
             # too: only an explicit --language or a config language other
             # than "auto" localizes the frame, so with neither the output
-            # stays byte-identical in every locale.
+            # stays byte-identical in every locale. The generator follows
+            # the same resolution: it receives the language only when one
+            # was explicit here, and "en" otherwise.
             print(render_optimization_report(apply_profile_to_optimization_report(advise_rag(
                 docs=args.docs,
                 chunks=args.chunks,
@@ -1753,6 +1755,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 streaming=args.streaming,
                 model_size=args.model_size,
                 vram_gib=args.vram,
+                language=language or "en",
             ), args.profile), language or "en"))
             return 0
         if args.optimize_command == "plan":

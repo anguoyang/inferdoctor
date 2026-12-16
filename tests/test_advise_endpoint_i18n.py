@@ -202,9 +202,11 @@ def test_advise_endpoint_cli_uses_config_language_for_body(tmp_path, capsys):
     assert "- ストリーミングが確認できていません。" in output
 
 
-def test_advise_rag_body_stays_english_through_cli(capsys):
-    # The RAG advisor is a separate slice: its generated body must stay
-    # English even when the shared frame localizes.
+def test_advise_rag_body_localizes_through_cli(capsys):
+    # The RAG advisor has its own data-layer slice now: with an explicit
+    # --language its generated body localizes together with the frame
+    # (without an explicit language it stays English; that regression
+    # guard lives in test_optimize_rag_i18n.py).
     exit_code = main(
         [
             "optimize",
@@ -226,4 +228,4 @@ def test_advise_rag_body_stays_english_through_cli(capsys):
     output = capsys.readouterr().out
     assert exit_code == 0
     assert "RAG UX 优化建议" in output
-    assert "- LLM TTFT is the largest supplied stage at 2500ms." in output
+    assert "- LLM TTFT 是所提供阶段中最大的一个，为 2500ms。" in output
