@@ -34,6 +34,15 @@ def _fmt(value: Optional[float], unit: str = "") -> str:
     return "{0:g}{1}".format(value, unit)
 
 
+def _fmt_endpoint(value: Optional[float], unit: str, language: str) -> str:
+    # advise_endpoint-only variant of _fmt: the missing-value placeholder is
+    # advisor-generated text, so it follows the requested language. _fmt
+    # itself is shared with advise_rag and stays untouched.
+    if value is None:
+        return t("optimize_data_not_provided", language)
+    return _fmt(value, unit)
+
+
 def advise_endpoint(
     runtime: Optional[str] = None,
     vram_gib: Optional[float] = None,
@@ -49,24 +58,48 @@ def advise_endpoint(
     docker: bool = False,
     cold_start: bool = False,
     cpu_fallback_suspected: bool = False,
+    language: str = "en",
 ) -> OptimizationReport:
+    # The default stays pinned to "en" (not "auto"), matching the estimate
+    # generators: unwired callers keep byte-identical English output in
+    # every locale, and the CLI dispatch passes its resolved language
+    # explicitly. Only advisor-authored text is localized; the situation
+    # field labels and the quick-win block labels (Observation:/Impact:/
+    # Action:/Next:/Limitation:) stay as English structural prefixes, and
+    # commands, runtime names, and supplied values stay literal.
     runtime_label = runtime or "openai-compatible"
     size_b = _model_size_number(model_size)
     situation = [
         "Runtime: {0}".format(runtime_label),
-        "VRAM: {0}".format(_fmt(vram_gib, " GiB")),
-        "Model size: {0}".format(model_size or "not provided"),
-        "Quantization: {0}".format(quant or "not provided"),
-        "Streaming: {0}".format("enabled" if streaming else "not provided / possibly disabled"),
-        "Observed TTFT: {0}".format(_fmt(ttft, "s")),
-        "Observed TPS: {0}".format(_fmt(tps, " tok/s")),
-        "Observed total latency: {0}".format(_fmt(latency, "s")),
-        "Context tokens: {0}".format(context_tokens if context_tokens is not None else "not provided"),
-        "TTFT variance: {0}".format(_fmt(ttft_variance, "x")),
-        "Containerized: {0}".format("yes" if containerized else "not provided / no"),
-        "Docker involved: {0}".format("yes" if docker else "not provided / no"),
-        "Cold start observed: {0}".format("yes" if cold_start else "not provided / no"),
-        "CPU fallback suspected: {0}".format("yes" if cpu_fallback_suspected else "not provided / no"),
+        "VRAM: {0}".format(_fmt_endpoint(vram_gib, " GiB", language)),
+        "Model size: {0}".format(model_size or t("optimize_data_not_provided", language)),
+        "Quantization: {0}".format(quant or t("optimize_data_not_provided", language)),
+        "Streaming: {0}".format(
+            t("optimize_data_streaming_enabled", language)
+            if streaming
+            else t("optimize_data_streaming_not_provided", language)
+        ),
+        "Observed TTFT: {0}".format(_fmt_endpoint(ttft, "s", language)),
+        "Observed TPS: {0}".format(_fmt_endpoint(tps, " tok/s", language)),
+        "Observed total latency: {0}".format(_fmt_endpoint(latency, "s", language)),
+        "Context tokens: {0}".format(
+            context_tokens if context_tokens is not None else t("optimize_data_not_provided", language)
+        ),
+        "TTFT variance: {0}".format(_fmt_endpoint(ttft_variance, "x", language)),
+        "Containerized: {0}".format(
+            t("optimize_data_yes", language) if containerized else t("optimize_data_not_provided_or_no", language)
+        ),
+        "Docker involved: {0}".format(
+            t("optimize_data_yes", language) if docker else t("optimize_data_not_provided_or_no", language)
+        ),
+        "Cold start observed: {0}".format(
+            t("optimize_data_yes", language) if cold_start else t("optimize_data_not_provided_or_no", language)
+        ),
+        "CPU fallback suspected: {0}".format(
+            t("optimize_data_yes", language)
+            if cpu_fallback_suspected
+            else t("optimize_data_not_provided_or_no", language)
+        ),
     ]
     bottlenecks: List[str] = []
     recommendations: List[tuple[int, str]] = []
@@ -89,150 +122,155 @@ def advise_endpoint(
     if not streaming:
         add(
             10,
-            "Streaming is not confirmed.",
-            "Users may stare at a blank UI while the model is working.",
-            "Enable streaming in the app and validate stream=true before a demo.",
+            t("optimize_data_streaming_obs", language),
+            t("optimize_data_streaming_impact", language),
+            t("optimize_data_streaming_action", language),
             "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model",
-            "InferDoctor does not know whether your frontend actually renders chunks as they arrive.",
+            t("optimize_data_streaming_limitation", language),
         )
     if ttft is not None and ttft > 2.0:
         add(
             20,
-            "TTFT is above 2 seconds.",
-            "The first answer can feel slow even if generation speed is good.",
-            "Warm up the endpoint, reduce context length, and check whether the model is too large for the hardware.",
+            t("optimize_data_ttft_obs", language),
+            t("optimize_data_ttft_impact", language),
+            t("optimize_data_ttft_action", language),
             "inferdoctor optimize endpoint --streaming --ttft {0:g}".format(ttft),
-            "TTFT depends on runtime cache state, model loading, context size, and network path.",
+            t("optimize_data_ttft_limitation", language),
         )
     if cold_start:
         add(
             25,
-            "Cold-start behavior was observed.",
-            "The first user or customer question may be much slower than later turns.",
-            "Run one harmless warmup prompt before demos and keep the model loaded if the runtime supports it.",
+            t("optimize_data_cold_start_obs", language),
+            t("optimize_data_cold_start_impact", language),
+            t("optimize_data_cold_start_action", language),
             "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model --warmup 1 --runs 2",
-            "Warmup does not fix undersized hardware or oversized context.",
+            t("optimize_data_cold_start_limitation", language),
         )
     if ttft_variance is not None and ttft_variance >= 2.0:
         add(
             30,
-            "TTFT varied by 2x or more across runs.",
-            "The app may feel unstable even when the median looks acceptable.",
-            "Separate cold and warm runs and check runtime memory pressure.",
+            t("optimize_data_ttft_variance_obs", language),
+            t("optimize_data_ttft_variance_impact", language),
+            t("optimize_data_ttft_variance_action", language),
             "inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model --runs 3",
-            "This command only uses user-supplied variance; it does not inspect runtime internals.",
+            t("optimize_data_ttft_variance_limitation", language),
         )
     if latency is not None and latency > 8.0:
         add(
             40,
-            "Total latency is high for an interactive flow.",
-            "Users may abandon the interaction before the answer completes.",
-            "Shorten responses, reduce prompt/context size, and use a smaller or quantized model for demos.",
+            t("optimize_data_latency_obs", language),
+            t("optimize_data_latency_impact", language),
+            t("optimize_data_latency_action", language),
             "inferdoctor model fit --size {0} --quant {1} --vram {2}".format(model_size or "14b", quant or "q4", _fmt(vram_gib) if vram_gib is not None else "24"),
-            "Total latency alone does not show which runtime stage is slow.",
+            t("optimize_data_latency_limitation", language),
         )
     if tps is not None and tps < 20:
         add(
             50,
-            "Output speed is below 20 tokens/sec.",
-            "Long answers will feel slow even with streaming.",
-            "Prefer shorter answer style or a smaller model for chat-heavy workflows.",
+            t("optimize_data_tps_obs", language),
+            t("optimize_data_tps_impact", language),
+            t("optimize_data_tps_action", language),
             "inferdoctor optimize endpoint --streaming --tps {0:g}".format(tps),
-            "TPS may be estimated unless the endpoint reports exact usage tokens.",
+            t("optimize_data_tps_limitation", language),
         )
     if context_tokens is not None and context_tokens > 8192:
         add(
             55,
-            "Context size is large.",
-            "Long prompts can delay TTFT and increase memory pressure.",
-            "Reduce context budget, summarize retrieved context, or lower RAG top_k.",
+            t("optimize_data_context_obs", language),
+            t("optimize_data_context_impact", language),
+            t("optimize_data_context_action", language),
             "inferdoctor optimize rag --top-k 4 --streaming",
-            "Tokenization differs by model; this value is treated as a user-provided hint.",
+            t("optimize_data_context_limitation", language),
         )
     if cpu_fallback_suspected:
         add(
             60,
-            "CPU fallback is suspected.",
-            "The runtime may be reachable but too slow for interactive use.",
-            "Check GPU visibility, runtime logs, and model placement.",
+            t("optimize_data_cpu_fallback_obs", language),
+            t("optimize_data_cpu_fallback_impact", language),
+            t("optimize_data_cpu_fallback_action", language),
             "inferdoctor check nvidia && inferdoctor check cuda",
-            "InferDoctor cannot prove fallback from this advice-only command.",
+            t("optimize_data_cpu_fallback_limitation", language),
         )
     if size_b and vram_gib:
         if size_b >= 32 and vram_gib <= 24:
             add(
                 65,
-                "A 32B-class model may be tight on 24 GiB or less VRAM.",
-                "Memory pressure can increase TTFT or force fallback/offload.",
-                "Use a 7B/8B or 14B quantized model for interactive demos before tuning larger models.",
+                t("optimize_data_size_32b_obs", language),
+                t("optimize_data_size_32b_impact", language),
+                t("optimize_data_size_32b_action", language),
                 "inferdoctor model fit --size 32b --quant {0} --vram {1:g}".format(quant or "q4", vram_gib),
-                "Actual fit depends on runtime overhead, context length, KV cache, and quantization format.",
+                t("optimize_data_size_32b_limitation", language),
             )
         elif size_b >= 14 and vram_gib < 16:
             add(
                 66,
-                "A 14B-class model may be oversized for this VRAM budget.",
-                "Interactive TTFT and stability may suffer.",
-                "Use q4 quantization or a smaller model size class.",
+                t("optimize_data_size_14b_obs", language),
+                t("optimize_data_size_14b_impact", language),
+                t("optimize_data_size_14b_action", language),
                 "inferdoctor model fit --size {0} --quant {1} --vram {2:g}".format(model_size or "14b", quant or "q4", vram_gib),
-                "This is a heuristic, not a memory profiler.",
+                t("optimize_data_size_14b_limitation", language),
             )
     if containerized or docker:
         add(
             70,
-            "Docker or container networking is involved.",
-            "localhost may refer to the container rather than the host endpoint.",
-            "Verify host/container networking and daemon health before tuning the model.",
+            t("optimize_data_container_obs", language),
+            t("optimize_data_container_impact", language),
+            t("optimize_data_container_action", language),
             "inferdoctor check docker",
-            "InferDoctor does not start containers or inspect private compose files from this command.",
+            t("optimize_data_container_limitation", language),
         )
     if runtime_label == "ollama":
         add(
             80,
-            "Ollama is selected as the runtime.",
-            "It is usually the easiest setup path, but model size and cold starts still matter.",
-            "Use streaming clients, verify the local endpoint, and warm up the model before demos.",
+            t("optimize_data_ollama_obs", language),
+            t("optimize_data_ollama_impact", language),
+            t("optimize_data_ollama_action", language),
             "inferdoctor check ollama",
-            "InferDoctor does not install Ollama or pull models.",
+            t("optimize_data_ollama_limitation", language),
         )
     elif runtime_label == "vllm":
         add(
             80,
-            "vLLM is selected as the runtime.",
-            "It can improve serving throughput, but batching and max model length can trade off with interactive TTFT.",
-            "Verify the base URL ends with /v1 and tune max model length for your workload.",
+            t("optimize_data_vllm_obs", language),
+            t("optimize_data_vllm_impact", language),
+            t("optimize_data_vllm_action", language),
             "inferdoctor check vllm --endpoint http://127.0.0.1:8000/v1",
-            "InferDoctor does not inspect vLLM scheduler, KV cache, or GPU utilization from this command.",
+            t("optimize_data_vllm_limitation", language),
         )
     elif runtime_label == "sglang":
         add(
             80,
-            "SGLang is selected as the runtime.",
-            "Endpoint routing and runtime/model fit should be validated before optimizing app code.",
-            "Check /v1 routing and streaming support with a tiny smoke test.",
+            t("optimize_data_sglang_obs", language),
+            t("optimize_data_sglang_impact", language),
+            t("optimize_data_sglang_action", language),
             "inferdoctor check sglang --endpoint http://127.0.0.1:30000/v1",
-            "InferDoctor does not import or configure SGLang.",
+            t("optimize_data_sglang_limitation", language),
         )
     elif runtime_label == "openai-compatible":
         add(
             90,
-            "A generic OpenAI-compatible endpoint is selected.",
-            "Runtime-specific assumptions may be wrong.",
-            "Measure endpoint and streaming behavior first, then tune based on observed metrics.",
+            t("optimize_data_generic_endpoint_obs", language),
+            t("optimize_data_generic_endpoint_impact", language),
+            t("optimize_data_generic_endpoint_action", language),
             "inferdoctor perf endpoint --endpoint http://127.0.0.1:8000/v1 --model local-model",
-            "InferDoctor cannot infer runtime internals from a generic endpoint alone.",
+            t("optimize_data_generic_endpoint_limitation", language),
         )
 
     if not bottlenecks:
-        bottlenecks.append("No obvious bottleneck from the supplied facts; collect TTFT, total latency, and streaming behavior first.")
+        bottlenecks.append(t("optimize_data_no_bottleneck", language))
     quick_wins = [item for _, item in sorted(recommendations, key=lambda pair: pair[0])[:5]]
     if not quick_wins:
         quick_wins.append(
-            "Observation: No concrete performance fact was supplied.\n"
-            "Impact: Advice would be generic.\n"
-            "Action: Run a bounded smoke test first.\n"
+            "Observation: {0}\n"
+            "Impact: {1}\n"
+            "Action: {2}\n"
             "Next: inferdoctor perf streaming --endpoint http://127.0.0.1:8000/v1 --model local-model\n"
-            "Limitation: Smoke tests are not formal benchmarks."
+            "Limitation: {3}".format(
+                t("optimize_data_fallback_obs", language),
+                t("optimize_data_fallback_impact", language),
+                t("optimize_data_fallback_action", language),
+                t("optimize_data_fallback_limitation", language),
+            )
         )
 
     next_commands = [
@@ -241,9 +279,9 @@ def advise_endpoint(
         "inferdoctor model fit --size {0} --quant {1} --vram {2}".format(model_size or "14b", quant or "q4", _fmt(vram_gib) if vram_gib is not None else "24"),
     ]
     caveats = [
-        "This advice is heuristic and based only on supplied metrics; it is not a benchmark.",
-        "Each recommendation is based only on supplied facts; omitted facts are not assumed.",
-        "InferDoctor cannot see model architecture, KV cache settings, context length, batching, Docker networking, or GPU utilization from this command alone.",
+        t("optimize_data_caveat_heuristic", language),
+        t("optimize_data_caveat_supplied_facts", language),
+        t("optimize_data_caveat_cannot_see", language),
     ]
     return OptimizationReport("Endpoint UX Optimization Advice", situation, bottlenecks, quick_wins, next_commands, caveats)
 
@@ -354,9 +392,9 @@ def render_optimization_report(report: OptimizationReport, language: str = "en")
     # This renderer is shared by the endpoint and RAG reports. The default
     # stays "en" (not "auto") so direct callers render byte-identical output
     # in every locale; both CLI dispatches pass the resolved language
-    # explicitly. Only the frame is localized here: the advisor-generated
-    # situation, bottleneck, quick-win, and caveat text stays
-    # language-neutral.
+    # explicitly. Only the frame is localized here; advisor-generated text
+    # carries whatever language the report was generated with (advise_endpoint
+    # accepts a language, advise_rag still generates English only).
     title = report.title
     if title == "Endpoint UX Optimization Advice":
         title = t("optimize_endpoint_title", language)

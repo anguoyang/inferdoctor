@@ -1708,6 +1708,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 docker=args.docker,
                 cold_start=args.cold_start,
                 cpu_fallback_suspected=args.cpu_fallback_suspected,
+                language=language,
             ), args.profile), language))
             return 0
         if args.optimize_command == "rag":
