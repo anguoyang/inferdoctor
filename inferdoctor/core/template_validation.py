@@ -7,7 +7,7 @@ import subprocess
 import sys
 from typing import List
 
-from inferdoctor.i18n import t, t_or_fallback
+from inferdoctor.i18n import t, translate_message
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class TemplateValidationItem:
     fix: str = ""
     # Data-layer i18n: summary/fix above always hold the original English
     # text; the *_key/*_args pairs let renderers resolve the same message
-    # in the requested language via t_or_fallback. Items without a key
+    # in the requested language via translate_message. Items without a key
     # (e.g. text derived from scanned file content) render verbatim.
     summary_key: str = ""
     summary_args: tuple = ()
@@ -339,11 +339,11 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
 
 
 def _summary_text(item, language: str) -> str:
-    return t_or_fallback(item.summary_key, language, item.summary, **dict(item.summary_args))
+    return translate_message(item.summary_key, language, dict(item.summary_args), fallback=item.summary)
 
 
 def _fix_text(item, language: str) -> str:
-    return t_or_fallback(item.fix_key, language, item.fix, **dict(item.fix_args))
+    return translate_message(item.fix_key, language, dict(item.fix_args), fallback=item.fix)
 
 
 def render_template_smoke_test(report: TemplateSmokeReport, language: str = "auto") -> str:

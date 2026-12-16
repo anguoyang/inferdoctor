@@ -843,7 +843,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "experience_profile_summary": "Profile {name}: prioritize {matters}.",
         "experience_perf_warning": "Experience profile {name} uses heuristic expectations, not benchmark thresholds.",
         "experience_perf_explanation": "For {title}, {range}",
-        "experience_optimize_block": "Observation: Experience profile is {title}.\nImpact: {range}\nAction: {feedback}\nNext: {command}\nLimitation: {caveat}",
+        "experience_optimize_block_observation": "Experience profile is {title}.",
         "experience_optimize_caveat": "Experience profile ranges are heuristics, not universal SLA guarantees.",
         "explain_title": "InferDoctor Explain: {title}",
         "explain_meaning": "What it means:",
@@ -2005,7 +2005,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "experience_profile_summary": "体验画像 {name}：优先关注{matters}。",
         "experience_perf_warning": "体验画像 {name} 使用的是经验预期，不是基准测试阈值。",
         "experience_perf_explanation": "对于{title}，{range}",
-        "experience_optimize_block": "Observation: 体验画像是{title}。\nImpact: {range}\nAction: {feedback}\nNext: {command}\nLimitation: {caveat}",
+        "experience_optimize_block_observation": "体验画像是{title}。",
         "experience_optimize_caveat": "体验画像的范围是经验值，并非通用的 SLA 保证。",
         "explain_title": "InferDoctor 说明：{title}",
         "explain_meaning": "含义：",
@@ -3167,7 +3167,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "experience_profile_summary": "体験プロファイル {name}：{matters}を優先します。",
         "experience_perf_warning": "体験プロファイル {name} はヒューリスティクスによる期待値を使っており、ベンチマークのしきい値ではありません。",
         "experience_perf_explanation": "{title}については、{range}",
-        "experience_optimize_block": "Observation: 体験プロファイルは{title}です。\nImpact: {range}\nAction: {feedback}\nNext: {command}\nLimitation: {caveat}",
+        "experience_optimize_block_observation": "体験プロファイルは{title}です。",
         "experience_optimize_caveat": "体験プロファイルの範囲はヒューリスティクスであり、普遍的な SLA 保証ではありません。",
         "explain_title": "InferDoctor 解説: {title}",
         "explain_meaning": "意味:",
@@ -3560,24 +3560,6 @@ def resolve_language(language: str) -> str:
         return "en"
 
 
-def t_or_fallback(key: str, language: str, fallback: str, **kwargs: object) -> str:
-    """Resolve a data-layer message key at render time.
-
-    Data-layer generators keep the original English text in the result
-    object (so JSON and other machine-readable renderings stay
-    language-neutral) and attach a stable message key plus interpolation
-    args next to it. Renderers pass both through here: a missing or
-    unknown key, or an args mismatch, returns the stored English text, so
-    display output never degrades below the unlocalized behavior.
-    """
-    if not key or key not in TRANSLATIONS["en"]:
-        return fallback
-    try:
-        return t(key, language, **kwargs)
-    except (KeyError, IndexError, ValueError):
-        return fallback
-
-
 def translate_message(
     code: str,
     language: str = "auto",
@@ -3586,10 +3568,12 @@ def translate_message(
 ) -> str:
     """Resolve a stable message code for display, falling back to English text.
 
-    Used for data-layer text (checker summaries/details/suggestions) whose
-    canonical form is the English string stored next to the code: an unknown
-    code, or args that do not fit the template, yields ``fallback`` (the
-    English original) instead of leaking the code or raising.
+    The single render-time resolver for data-layer text (checker
+    summaries/details/suggestions, template validation summaries/fixes,
+    dify validation details) whose canonical form is the English string
+    stored next to the code: an unknown code, or args that do not fit the
+    template, yields ``fallback`` (the English original) instead of
+    leaking the code or raising.
     """
     if code not in TRANSLATIONS["en"]:
         return fallback

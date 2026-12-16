@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from inferdoctor import __version__
 from inferdoctor.core.endpoint_safety import classify_endpoint, redact_endpoint
-from inferdoctor.i18n import resolve_language, t, t_or_fallback
+from inferdoctor.i18n import resolve_language, t, translate_message
 
 DIFY_KIT_SCHEMA_VERSION = "inferdoctor.dify.kit.v1"
 DIFY_SMOKE_SCHEMA_VERSION = "inferdoctor.dify.smoke.v1"
@@ -1483,7 +1483,7 @@ def _structural_checks(dsl: str) -> tuple[List[Dict[str, Any]], List[tuple[str, 
     def add(status: str, item: str, detail: str, key: str = "", args: Optional[Dict[str, Any]] = None) -> None:
         # `detail` always holds the original English text; `detail_key` /
         # `detail_args` are the stable message key + interpolation args the
-        # renderers resolve per language (see t_or_fallback). Checks whose
+        # renderers resolve per language (see translate_message). Checks whose
         # detail is passthrough content get no key and render verbatim.
         check: Dict[str, Any] = {"status": status, "item": item, "detail": detail}
         if key:
@@ -1621,7 +1621,7 @@ def _localized_detail(check: Dict[str, Any], language: str) -> str:
     # detail_key/detail_args pair that resolves here, at render time.
     # Checks without a key (passthrough findings, older result dicts)
     # render their stored detail verbatim in every language.
-    return t_or_fallback(check.get("detail_key", ""), language, check["detail"], **(check.get("detail_args") or {}))
+    return translate_message(check.get("detail_key", ""), language, check.get("detail_args") or {}, fallback=check["detail"])
 
 
 def _localized_top_fixes(result: Dict[str, Any], language: str) -> List[str]:

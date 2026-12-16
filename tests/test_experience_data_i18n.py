@@ -31,7 +31,7 @@ _COMPOSITION_KEYS = {
     "experience_profile_summary",
     "experience_perf_warning",
     "experience_perf_explanation",
-    "experience_optimize_block",
+    "experience_optimize_block_observation",
     "experience_optimize_caveat",
 }
 
@@ -63,18 +63,18 @@ _BLOCK_EN = (
     "Limitation: Do not send real customer data in smoke tests."
 )
 _BLOCK_ZH = (
-    "Observation: 体验画像是客户服务助手。\n"
-    "Impact: 演示时 TTFT 低于约 1.5 秒通常比较舒适\n"
-    "Action: 显示检索或政策检查阶段\n"
-    "Next: inferdoctor template smoke-test\n"
-    "Limitation: 不要在冒烟测试中发送真实客户数据。"
+    "观察：体验画像是客户服务助手。\n"
+    "影响：演示时 TTFT 低于约 1.5 秒通常比较舒适\n"
+    "行动：显示检索或政策检查阶段\n"
+    "下一步：inferdoctor template smoke-test\n"
+    "限制：不要在冒烟测试中发送真实客户数据。"
 )
 _BLOCK_JA = (
-    "Observation: 体験プロファイルはカスタマーサービスアシスタントです。\n"
-    "Impact: デモでは TTFT が約1.5秒未満だと通常は快適です\n"
-    "Action: 検索またはポリシー確認のフェーズを表示する\n"
-    "Next: inferdoctor template smoke-test\n"
-    "Limitation: スモークテストで実際の顧客データを送信しないでください。"
+    "観察: 体験プロファイルはカスタマーサービスアシスタントです。\n"
+    "影響: デモでは TTFT が約1.5秒未満だと通常は快適です\n"
+    "アクション: 検索またはポリシー確認のフェーズを表示する\n"
+    "次の対応: inferdoctor template smoke-test\n"
+    "制限: スモークテストで実際の顧客データを送信しないでください。"
 )
 _CAVEAT_EN = "Experience profile ranges are heuristics, not universal SLA guarantees."
 _CAVEAT_ZH = "体验画像的范围是经验值，并非通用的 SLA 保证。"
@@ -232,8 +232,8 @@ def test_optimize_injection_is_english_and_render_localizes():
     rendered_zh = render_optimization_report(report, language="zh")
     assert _SUMMARY_ZH in rendered_zh
     assert _BLOCK_ZH.splitlines()[0] in rendered_zh
-    assert "Impact: 演示时 TTFT 低于约 1.5 秒通常比较舒适" in rendered_zh
-    assert "Limitation: 不要在冒烟测试中发送真实客户数据。" in rendered_zh
+    assert "影响：演示时 TTFT 低于约 1.5 秒通常比较舒适" in rendered_zh
+    assert "限制：不要在冒烟测试中发送真实客户数据。" in rendered_zh
     assert _CAVEAT_ZH in rendered_zh
     assert _SUMMARY_EN not in rendered_zh
     assert _CAVEAT_EN not in rendered_zh
@@ -241,6 +241,20 @@ def test_optimize_injection_is_english_and_render_localizes():
     rendered_ja = render_optimization_report(report, language="ja")
     assert _BLOCK_JA.splitlines()[0] in rendered_ja
     assert _SUMMARY_JA in rendered_ja
+
+
+@pytest.mark.parametrize(
+    "language,golden",
+    [("zh", _BLOCK_ZH), ("ja", _BLOCK_JA)],
+)
+def test_optimize_block_labels_leave_no_english_residue(language, golden):
+    localized = localize_profile_text(_BLOCK_EN, language)
+    assert localized == golden
+    # The five structural labels localize with the block; no English
+    # line-leading label survives in the zh/ja block.
+    assert len(localized.splitlines()) == 5
+    for line in localized.splitlines():
+        assert not line.startswith(("Observation:", "Impact:", "Action:", "Next:", "Limitation:"))
 
 
 def test_profile_summary_composer_languages():

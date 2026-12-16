@@ -195,14 +195,24 @@ def _profile_explanation_fragment(profile: ExperienceProfile, language: str = "e
 
 def _profile_quick_win_block(profile: ExperienceProfile, language: str = "en") -> str:
     resolved = resolved_profile(profile, language)
-    return t(
-        "experience_optimize_block",
-        language,
-        title=resolved.title,
-        range=resolved.heuristic_ranges[0],
-        feedback=resolved.progress_feedback[0],
-        command=profile.checks[0],
-        caveat=resolved.caveats[0],
+    # The five line-leading labels are presentation-only: the block is
+    # assembled from the same five structural slots in a fixed order in
+    # every language (reusing the advise blocks' label keys from
+    # core/optimize.py), and nothing parses the block back by label text,
+    # so the labels localize with the block language. The command value
+    # itself stays literal; only its label localizes.
+    return "\n".join(
+        [
+            t(
+                "optimize_data_label_observation",
+                language,
+                value=t("experience_optimize_block_observation", language, title=resolved.title),
+            ),
+            t("optimize_data_label_impact", language, value=resolved.heuristic_ranges[0]),
+            t("optimize_data_label_action", language, value=resolved.progress_feedback[0]),
+            t("optimize_data_label_next", language, value=profile.checks[0]),
+            t("optimize_data_label_limitation", language, value=resolved.caveats[0]),
+        ]
     )
 
 

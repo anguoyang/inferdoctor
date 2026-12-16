@@ -27,7 +27,7 @@ from inferdoctor.core.template_validation import (
     validate_template_project,
 )
 from inferdoctor.core.templates import create_template_project
-from inferdoctor.i18n import TRANSLATIONS, t_or_fallback
+from inferdoctor.i18n import TRANSLATIONS, translate_message
 
 
 @pytest.fixture
@@ -46,14 +46,14 @@ def test_new_data_keys_are_aligned_across_languages():
         assert TRANSLATIONS["ja"][key] != TRANSLATIONS["en"][key]
 
 
-def test_t_or_fallback_resolution_rules():
-    assert t_or_fallback("", "zh", "English text") == "English text"
-    assert t_or_fallback("no_such_key_anywhere", "zh", "English text") == "English text"
-    assert t_or_fallback("template_validation_data_dir_missing", "zh", "unused") == "目录不存在。"
-    assert t_or_fallback("template_validation_data_dir_missing", "en", "unused") == "Directory does not exist."
+def test_translate_message_resolution_rules():
+    assert translate_message("", "zh", {}, fallback="English text") == "English text"
+    assert translate_message("no_such_key_anywhere", "zh", {}, fallback="English text") == "English text"
+    assert translate_message("template_validation_data_dir_missing", "zh", {}, fallback="unused") == "目录不存在。"
+    assert translate_message("template_validation_data_dir_missing", "en", {}, fallback="unused") == "Directory does not exist."
     # Missing interpolation arg falls back instead of raising.
-    assert t_or_fallback("template_validation_data_missing_file", "zh", "Missing x.") == "Missing x."
-    assert t_or_fallback("template_validation_data_missing_file", "zh", "unused", relative="a.py") == "缺少 a.py。"
+    assert translate_message("template_validation_data_missing_file", "zh", {}, fallback="Missing x.") == "Missing x."
+    assert translate_message("template_validation_data_missing_file", "zh", {"relative": "a.py"}, fallback="unused") == "缺少 a.py。"
 
 
 def test_validation_items_keep_english_text_and_carry_keys(project):
