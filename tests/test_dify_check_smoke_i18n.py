@@ -498,7 +498,7 @@ def test_dify_smoke_cli_uses_config_language(tmp_path, capsys):
 @pytest.mark.parametrize(
     "argv",
     [
-        ["--language", "zh", "dify", "template", "list"],
+        ["--language", "zh", "dify", "trace", "capture", "--query", "q", "--output", "out.json"],
     ],
 )
 def test_dify_other_commands_still_reject_language(argv, capsys):

@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -673,13 +673,19 @@ def _parser() -> argparse.ArgumentParser:
 
     dify_template = dify_subparsers.add_parser("template", help="List, show, and export Dify application kits")
     dify_template_subparsers = dify_template.add_subparsers(dest="dify_template_command", required=True)
-    dify_template_subparsers.add_parser("list", help="List built-in Dify kits")
+    dify_template_list = dify_template_subparsers.add_parser("list", help="List built-in Dify kits")
+    dify_template_list.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_template_list)
     dify_template_show = dify_template_subparsers.add_parser("show", help="Show one Dify kit")
     dify_template_show.add_argument("name", choices=available_dify_template_names() + ["local-rag", "private-rag"])
+    dify_template_show.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_template_show)
     dify_template_export = dify_template_subparsers.add_parser("export", help="Export a Dify kit to a directory")
     dify_template_export.add_argument("name", choices=available_dify_template_names() + ["local-rag", "private-rag"])
     dify_template_export.add_argument("--output", required=True, help="Directory where kit files should be written")
     dify_template_export.add_argument("--overwrite", action="store_true", help="Overwrite generated kit files in a non-empty output directory")
+    dify_template_export.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_template_export)
 
     dify_validate = dify_subparsers.add_parser("validate", help="Offline-validate a Dify kit or DSL file")
     dify_validate.add_argument("path", help="Dify kit directory or dify_app.yaml path")
@@ -1584,6 +1590,8 @@ def _language_supported(args) -> bool:
     if args.command == "dify":
         if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke", "validate", "perf", "optimize"):
             return True
+        if getattr(args, "dify_command", None) == "template":
+            return getattr(args, "dify_template_command", None) in ("list", "show", "export")
         if getattr(args, "dify_command", None) == "connectivity":
             return getattr(args, "dify_connectivity_command", None) == "check"
         if getattr(args, "dify_command", None) == "knowledge":
@@ -1614,7 +1622,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/selfhost/connectivity/evidence, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain); "
             "other commands may remain English"
         )
 
@@ -2345,15 +2353,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 _emit_output(render_dify_check(result, args.format, language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if args.dify_command == "template":
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
                 if args.dify_template_command == "list":
-                    print(render_dify_template_list())
+                    print(render_dify_template_list(language))
                     return 0
                 if args.dify_template_command == "show":
-                    print(render_dify_template_show(args.name))
+                    print(render_dify_template_show(args.name, language))
                     return 0
                 if args.dify_template_command == "export":
                     written = export_dify_template(args.name, args.output, overwrite=args.overwrite)
-                    print(render_dify_template_export(args.name, args.output, written))
+                    print(render_dify_template_export(args.name, args.output, written, language))
                     return 0
             if args.dify_command == "validate":
                 result = validate_dify_kit(args.path)

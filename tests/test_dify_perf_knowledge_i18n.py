@@ -489,7 +489,6 @@ def test_dify_knowledge_cli_language_flag_overrides_config(monkeypatch, tmp_path
 @pytest.mark.parametrize(
     "argv",
     [
-        ["--language", "zh", "dify", "template", "list"],
         ["--language", "zh", "dify", "trace", "capture", "--query", "q", "--output", "out.json"],
     ],
 )

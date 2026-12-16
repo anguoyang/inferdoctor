@@ -338,7 +338,7 @@ def test_dify_reliability_cli_language_flag_overrides_config(tmp_path, capsys):
 
 def test_dify_other_commands_still_reject_language(capsys):
     with pytest.raises(SystemExit) as exc:
-        main(["--language", "zh", "dify", "template", "list"])
+        main(["--language", "zh", "dify", "trace", "capture", "--query", "q", "--output", "out.json"])
 
     assert exc.value.code == 2
     assert "--language applies only to commands with localized output" in capsys.readouterr().err

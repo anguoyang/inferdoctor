@@ -1311,31 +1311,39 @@ def get_dify_template(name: str) -> Dict[str, Any]:
     }
 
 
-def render_dify_template_list() -> str:
-    lines = ["InferDoctor Dify Templates", "=" * 57]
+def render_dify_template_list(language: str = "auto") -> str:
+    # Only the frame (title and the Next label) is localized. Template
+    # names and descriptions are data-layer strings from the kit dict and
+    # stay verbatim in every language; the suggested command is literal.
+    lines = [t("dify_template_list_title", language), "=" * 57]
     for name in available_dify_template_names():
         template = get_dify_template(name)
         lines.append("- {0}: {1}".format(template["name"], template["description"]))
-    lines.extend(["", "Next: inferdoctor dify template show local-private-rag"])
+    lines.extend(["", "{0}: inferdoctor dify template show local-private-rag".format(t("dify_template_next", language))])
     return "\n".join(lines)
 
 
-def render_dify_template_show(name: str) -> str:
+def render_dify_template_show(name: str, language: str = "auto") -> str:
+    # Only the frame (field labels, the "none" fallback, the Files
+    # exported heading, and the Export label) is localized. The template
+    # title, description, field values, and file paths are data-layer
+    # content and stay verbatim in every language; the suggested
+    # command is literal.
     template = get_dify_template(name)
     lines = [
         template["title"],
         "=" * 57,
-        "Name: {0}".format(template["name"]),
-        "Aliases: {0}".format(", ".join(template["aliases"]) or "none"),
-        "Intended app mode: {0}".format(template["app_mode"]),
-        "Validation level: {0}".format(template["validation_level"]),
+        "{0}: {1}".format(t("dify_template_name", language), template["name"]),
+        "{0}: {1}".format(t("dify_template_aliases", language), ", ".join(template["aliases"]) or t("dify_template_none", language)),
+        "{0}: {1}".format(t("dify_template_app_mode", language), template["app_mode"]),
+        "{0}: {1}".format(t("dify_template_validation_level", language), template["validation_level"]),
         "",
         template["description"],
         "",
-        "Files exported:",
+        t("dify_template_files_exported", language),
     ]
     lines.extend("- {0}".format(path) for path in sorted(template["files"]))
-    lines.extend(["", "Export: inferdoctor dify template export local-private-rag --output ./dify-local-private-rag"])
+    lines.extend(["", "{0}: inferdoctor dify template export local-private-rag --output ./dify-local-private-rag".format(t("dify_template_export_command", language))])
     return "\n".join(lines)
 
 
@@ -1357,19 +1365,22 @@ def export_dify_template(name: str, output: str | Path, *, overwrite: bool = Fal
     return written
 
 
-def render_dify_template_export(name: str, output: str | Path, written: Sequence[Path]) -> str:
+def render_dify_template_export(name: str, output: str | Path, written: Sequence[Path], language: str = "auto") -> str:
+    # Only this confirmation frame is localized. The exported kit files
+    # themselves are data-exchange artifacts written for Dify import and
+    # are never localized; the follow-up commands stay literal.
     return "\n".join([
-        "Dify template exported",
+        t("dify_template_export_title", language),
         "=" * 57,
-        "Template: {0}".format(canonical_kit_name(name)),
-        "Output: {0}".format(output),
-        "Files written: {0}".format(len(written)),
-        "Validation level: package-structure and static DSL checks only",
+        "{0}: {1}".format(t("dify_template_export_template", language), canonical_kit_name(name)),
+        "{0}: {1}".format(t("dify_template_export_output", language), output),
+        "{0}: {1}".format(t("dify_template_export_files_written", language), len(written)),
+        t("dify_template_export_validation_note", language),
         "",
-        "Next steps:",
+        t("dify_template_export_next_steps", language),
         "1. inferdoctor dify validate {0}".format(output),
         "2. inferdoctor dify smoke --kit {0} --dry-run".format(output),
-        "3. Manually review and import dify_app.yaml into Dify.",
+        "3. {0}".format(t("dify_template_export_step_import", language)),
     ])
 
 
