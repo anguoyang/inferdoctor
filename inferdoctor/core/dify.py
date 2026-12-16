@@ -1787,15 +1787,21 @@ def _dify_experience_read(ttft: Optional[float], total: Optional[float], success
     return {"category": "Likely frustrating without progress feedback", "confidence": "medium", "reason": "TTFT is high for an interactive RAG app"}
 
 
-def render_dify_perf(report: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_perf(report: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (title, field labels, section
+    # headings, renderer-side fallback words) is localized. The report
+    # dict is a versioned machine-readable contract, so the JSON
+    # rendering and every data-layer string inside it (readiness
+    # category and reason, errors) stay language-neutral in every
+    # language.
     if output_format == "json":
         return _json(report)
     if output_format == "markdown":
-        return "\n".join(["# Dify Performance Smoke Test", "", "- Endpoint: `{0}`".format(report["endpoint"]), "- Successful runs: `{0}`".format(report["successful_runs"]), "- Readiness: **{0}**".format(report["experience_read"]["category"])])
+        return "\n".join(["# {0}".format(t("dify_perf_title", language)), "", "- {0}: `{1}`".format(t("dify_perf_endpoint", language), report["endpoint"]), "- {0}: `{1}`".format(t("dify_perf_successful_runs", language), report["successful_runs"]), "- {0}: **{1}**".format(t("dify_perf_readiness", language), report["experience_read"]["category"])])
     metrics = report.get("metrics") or {}
-    lines = ["Dify Performance Smoke Test", "=" * 57, "Endpoint: {0}".format(report.get("endpoint")), "App mode: {0}".format(report.get("app_mode") or "unknown"), "Successful runs: {0}".format(report.get("successful_runs", 0)), "Failed runs: {0}".format(report.get("failed_runs", 0)), "Median first visible text / TTFT: {0}".format(metrics.get("ttft_seconds")), "Median total latency: {0}".format(metrics.get("total_latency_seconds")), "Readiness: {0}".format(report.get("experience_read", {}).get("category")), "Reason: {0}".format(report.get("experience_read", {}).get("reason")), "", "Next: inferdoctor perf baseline create --report dify-perf.json --name dify-before", "Note: This is a smoke test, not a benchmark."]
+    lines = [t("dify_perf_title", language), "=" * 57, "{0}: {1}".format(t("dify_perf_endpoint", language), report.get("endpoint")), "{0}: {1}".format(t("dify_perf_app_mode", language), report.get("app_mode") or t("dify_perf_unknown", language)), "{0}: {1}".format(t("dify_perf_successful_runs", language), report.get("successful_runs", 0)), "{0}: {1}".format(t("dify_perf_failed_runs", language), report.get("failed_runs", 0)), "{0}: {1}".format(t("dify_perf_ttft", language), metrics.get("ttft_seconds")), "{0}: {1}".format(t("dify_perf_total_latency", language), metrics.get("total_latency_seconds")), "{0}: {1}".format(t("dify_perf_readiness", language), report.get("experience_read", {}).get("category")), "{0}: {1}".format(t("dify_perf_reason", language), report.get("experience_read", {}).get("reason")), "", "{0}: inferdoctor perf baseline create --report dify-perf.json --name dify-before".format(t("dify_perf_next", language)), t("dify_perf_note", language)]
     if report.get("errors"):
-        lines.extend(["", "Errors:"])
+        lines.extend(["", t("dify_perf_errors", language)])
         lines.extend("- {0}".format(item) for item in report["errors"])
     return "\n".join(lines)
 
@@ -1887,16 +1893,21 @@ def _knowledge_preview(records: Sequence[Any]) -> List[str]:
     return previews
 
 
-def render_dify_knowledge(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_knowledge(result: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (title, field labels, section
+    # headings, renderer-side fallback words) is localized. The result
+    # dict is a versioned machine-readable contract, so the JSON
+    # rendering and every data-layer string inside it (warnings,
+    # errors) stay language-neutral in every language.
     if output_format == "json":
         return _json(result)
     if output_format == "markdown":
-        return "# Dify Knowledge Retrieval Check\n\n- Status: `{0}`\n- Results: `{1}`".format(result.get("status"), result.get("result_count"))
-    lines = ["Dify Knowledge Retrieval Check", "=" * 57, "Status: {0}".format(result.get("status")), "Results: {0}".format(result.get("result_count", 0)), "Retrieval latency: {0}".format(result.get("retrieval_latency_seconds")), "Content retained: {0}".format("yes" if result.get("content_retained") else "no")]
+        return "# {0}\n\n- {1}: `{2}`\n- {3}: `{4}`".format(t("dify_knowledge_title", language), t("dify_knowledge_status", language), result.get("status"), t("dify_knowledge_results", language), result.get("result_count"))
+    lines = [t("dify_knowledge_title", language), "=" * 57, "{0}: {1}".format(t("dify_knowledge_status", language), result.get("status")), "{0}: {1}".format(t("dify_knowledge_results", language), result.get("result_count", 0)), "{0}: {1}".format(t("dify_knowledge_retrieval_latency", language), result.get("retrieval_latency_seconds")), "{0}: {1}".format(t("dify_knowledge_content_retained", language), t("dify_knowledge_yes", language) if result.get("content_retained") else t("dify_knowledge_no", language))]
     if result.get("errors"):
-        lines.extend(["", "Errors:"])
+        lines.extend(["", t("dify_knowledge_errors", language)])
         lines.extend("- {0}".format(item) for item in result["errors"])
     if result.get("warnings"):
-        lines.extend(["", "Notes:"])
+        lines.extend(["", t("dify_knowledge_notes", language)])
         lines.extend("- {0}".format(item) for item in result["warnings"])
     return "\n".join(lines)

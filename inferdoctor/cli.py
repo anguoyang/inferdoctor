@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -703,6 +703,8 @@ def _parser() -> argparse.ArgumentParser:
     dify_perf.add_argument("--warmup", type=_perf_warmup, default=0, help="Warmup request count, bounded to 0-1")
     dify_perf.add_argument("--query", help="Harmless non-sensitive query for the smoke test")
     dify_perf.add_argument("--profile", choices=profile_names(), help="Experience profile for readiness context")
+    dify_perf.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_perf)
 
     dify_optimize = dify_subparsers.add_parser("optimize", help="Generate Dify-specific performance optimization guidance")
     dify_optimize.add_argument("--report", help="Dify performance JSON report")
@@ -726,6 +728,8 @@ def _parser() -> argparse.ArgumentParser:
     dify_knowledge_check.add_argument("--allow-public", action="store_true")
     dify_knowledge_check.add_argument("--format", choices=("console", "json", "markdown"), default="console")
     dify_knowledge_check.add_argument("--output", help="Write output to this file")
+    dify_knowledge_check.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_knowledge_check)
 
     dify_trace = dify_subparsers.add_parser(
         "trace",
@@ -1576,10 +1580,12 @@ def _language_supported(args) -> bool:
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     if args.command == "dify":
-        if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke", "validate"):
+        if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke", "validate", "perf"):
             return True
         if getattr(args, "dify_command", None) == "connectivity":
             return getattr(args, "dify_connectivity_command", None) == "check"
+        if getattr(args, "dify_command", None) == "knowledge":
+            return getattr(args, "dify_knowledge_command", None) == "check"
         return False
     return False
 
@@ -1606,7 +1612,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/selfhost/connectivity/evidence, and explain); "
             "other commands may remain English"
         )
 
@@ -2361,7 +2367,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.dify_command == "perf":
                 config = load_dify_config(base_url=args.base_url, app_key_env=args.app_key_env, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)
                 result = run_dify_perf(config, runs=args.runs, warmup=args.warmup, profile=args.profile, query=args.query)
-                _emit_output(render_dify_perf(result, args.format), args.output)
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
+                _emit_output(render_dify_perf(result, args.format, language), args.output)
                 return 1 if result.get("failed_runs", 0) and not result.get("successful_runs", 0) else 0
             if args.dify_command == "optimize":
                 result = optimize_dify(report_path=args.report, kit_path=args.kit, retrieval_ms=args.retrieval_ms, rerank_ms=args.rerank_ms, profile=args.profile)
@@ -2370,7 +2377,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.dify_command == "knowledge" and args.dify_knowledge_command == "check":
                 config = load_dify_config(knowledge_base_url=args.base_url, knowledge_key_env=args.knowledge_key_env, dataset_id=args.dataset_id, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)
                 result = run_dify_knowledge_check(config, query=args.query, show_content=args.show_content)
-                _emit_output(render_dify_knowledge(result, args.format), args.output)
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
+                _emit_output(render_dify_knowledge(result, args.format, language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if (
                 args.dify_command == "trace"
