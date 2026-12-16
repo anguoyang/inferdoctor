@@ -5,6 +5,7 @@ from typing import Any, Dict, Optional
 from inferdoctor.core.cognitive import (
     COGNITIVE_LAYER_ORDER,
 )
+from inferdoctor.i18n import t
 
 
 COGNITIVE_PROBE_PLAN_SCHEMA_VERSION = (
@@ -300,29 +301,53 @@ def plan_next_cognitive_probe(
 
 def render_probe_plan(
     plan: Dict[str, Any],
+    language: str = "en",
 ) -> str:
+    # i18n isolation: only the authored frame (title, section headings,
+    # the one-variable rule sentence, and the "none" fallbacks) is
+    # localized. The "status:" / "next_probe:" / "target_layer:" labels
+    # are the result dict's key names rendered verbatim, so they stay
+    # literal in every language, and all values (probe names, layer
+    # names, the generated reason / goal / warning text) are data-layer
+    # text. The default is pinned to "en"; the CLI (cognitive probe
+    # next) passes the resolved language explicitly.
     lines = [
-        "Cognitive Probe Plan",
+        t(
+            "cognitive_probe_plan_title",
+            language,
+        ),
         "====================",
         "status: {0}".format(
             plan.get("status")
         ),
         "next_probe: {0}".format(
             plan.get("next_probe")
-            or "none"
+            or t(
+                "cognitive_probe_plan_none",
+                language,
+            )
         ),
         "target_layer: {0}".format(
             plan.get("target_layer")
-            or "none"
+            or t(
+                "cognitive_probe_plan_none",
+                language,
+            )
         ),
         "",
-        "Reason:",
+        t(
+            "cognitive_probe_plan_reason",
+            language,
+        ),
         str(
             plan.get("reason")
             or ""
         ),
         "",
-        "Goal:",
+        t(
+            "cognitive_probe_plan_goal",
+            language,
+        ),
         str(
             plan.get("goal")
             or ""
@@ -334,9 +359,9 @@ def render_probe_plan(
     ):
         lines.extend([
             "",
-            (
-                "Rule: change exactly one "
-                "controlled variable."
+            t(
+                "cognitive_probe_plan_rule",
+                language,
             ),
         ])
 
@@ -347,7 +372,10 @@ def render_probe_plan(
     if warning:
         lines.extend([
             "",
-            "Avoid:",
+            t(
+                "cognitive_probe_plan_avoid",
+                language,
+            ),
             str(warning),
         ])
 

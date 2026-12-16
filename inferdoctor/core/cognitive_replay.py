@@ -8,6 +8,7 @@ from inferdoctor.core.cognitive import (
 from inferdoctor.core.cognitive_semantics import (
     evaluate_cognitive_case,
 )
+from inferdoctor.i18n import t
 
 
 COGNITIVE_REPLAY_SCHEMA_VERSION = (
@@ -293,7 +294,18 @@ def compare_controlled_replay(
 
 def render_replay_comparison(
     result: Dict[str, Any],
+    language: str = "en",
 ) -> str:
+    # i18n isolation: only the authored frame (title, the Before /
+    # After / Conclusion / Boundary headings, and the "unspecified" /
+    # "none" fallbacks) is localized. The "verdict:" / "confidence:" /
+    # "probe:" / "target_layer:" labels and the per-side
+    # "first_broken_layer:" / "target_status:" labels are the result
+    # dict's key names rendered verbatim, so they stay literal in every
+    # language, and all values (verdicts, layer names, the generated
+    # conclusion and causal-boundary text) are data-layer text. The
+    # default is pinned to "en"; the CLI (cognitive replay compare)
+    # passes the resolved language explicitly.
     before = result.get(
         "before",
         {},
@@ -305,7 +317,10 @@ def render_replay_comparison(
     )
 
     lines = [
-        "Controlled Replay Comparison",
+        t(
+            "cognitive_replay_title",
+            language,
+        ),
         "============================",
         "verdict: {0}".format(
             result.get("verdict")
@@ -315,7 +330,10 @@ def render_replay_comparison(
         ),
         "probe: {0}".format(
             result.get("probe_name")
-            or "unspecified"
+            or t(
+                "cognitive_replay_unspecified",
+                language,
+            )
         ),
         "target_layer: {0}".format(
             result.get(
@@ -323,12 +341,18 @@ def render_replay_comparison(
             )
         ),
         "",
-        "Before:",
+        t(
+            "cognitive_replay_before",
+            language,
+        ),
         "- first_broken_layer: {0}".format(
             before.get(
                 "first_broken_layer"
             )
-            or "none"
+            or t(
+                "cognitive_replay_none",
+                language,
+            )
         ),
         "- target_status: {0}".format(
             before.get(
@@ -336,12 +360,18 @@ def render_replay_comparison(
             )
         ),
         "",
-        "After:",
+        t(
+            "cognitive_replay_after",
+            language,
+        ),
         "- first_broken_layer: {0}".format(
             after.get(
                 "first_broken_layer"
             )
-            or "none"
+            or t(
+                "cognitive_replay_none",
+                language,
+            )
         ),
         "- target_status: {0}".format(
             after.get(
@@ -349,7 +379,10 @@ def render_replay_comparison(
             )
         ),
         "",
-        "Conclusion:",
+        t(
+            "cognitive_replay_conclusion",
+            language,
+        ),
         str(
             result.get(
                 "conclusion"
@@ -357,7 +390,10 @@ def render_replay_comparison(
             or ""
         ),
         "",
-        "Boundary:",
+        t(
+            "cognitive_replay_boundary",
+            language,
+        ),
         str(
             result.get(
                 "causal_boundary"

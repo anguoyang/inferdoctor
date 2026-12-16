@@ -5,6 +5,7 @@ from typing import Any, Callable, Dict, Optional
 from inferdoctor.core.rag import (
     run_gold_context_probe,
 )
+from inferdoctor.i18n import t
 
 
 COGNITIVE_GOLD_CONTEXT_SCHEMA_VERSION = (
@@ -276,9 +277,22 @@ def run_cognitive_gold_context_probe(
 
 def render_cognitive_gold_context(
     result: Dict[str, Any],
+    language: str = "en",
 ) -> str:
+    # i18n isolation: only the authored frame (title, the Conclusion /
+    # Model capability / Attribution / Boundary headings, and the
+    # "none" fallback) is localized. The "verdict:" / "confidence:" /
+    # "baseline_first_broken_layer:" / "diagnostic_effect:" labels are
+    # the result dict's key names rendered verbatim, so they stay
+    # literal in every language, and all values (verdicts, layer names,
+    # the generated interpretation text) are data-layer text. The
+    # default is pinned to "en"; the CLI (cognitive probe gold-context)
+    # passes the resolved language explicitly.
     lines = [
-        "Cognitive Gold Context Probe",
+        t(
+            "cognitive_gold_title",
+            language,
+        ),
         "============================",
         "verdict: {0}".format(
             result.get("verdict")
@@ -290,7 +304,10 @@ def render_cognitive_gold_context(
             result.get(
                 "baseline_first_broken_layer"
             )
-            or "none"
+            or t(
+                "cognitive_gold_none",
+                language,
+            )
         ),
         "diagnostic_effect: {0}".format(
             result.get(
@@ -298,13 +315,19 @@ def render_cognitive_gold_context(
             )
         ),
         "",
-        "Conclusion:",
+        t(
+            "cognitive_gold_conclusion",
+            language,
+        ),
         str(
             result.get("conclusion")
             or ""
         ),
         "",
-        "Model capability:",
+        t(
+            "cognitive_gold_model_capability",
+            language,
+        ),
         str(
             result.get(
                 "model_capability_interpretation"
@@ -312,7 +335,10 @@ def render_cognitive_gold_context(
             or ""
         ),
         "",
-        "Attribution:",
+        t(
+            "cognitive_gold_attribution",
+            language,
+        ),
         str(
             result.get(
                 "attribution_interpretation"
@@ -320,7 +346,10 @@ def render_cognitive_gold_context(
             or ""
         ),
         "",
-        "Boundary:",
+        t(
+            "cognitive_gold_boundary",
+            language,
+        ),
         str(
             result.get(
                 "causal_boundary"

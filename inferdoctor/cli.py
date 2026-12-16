@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose/probe next/gold-context/replay compare, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose/probe next/gold-context/replay compare, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -869,6 +869,11 @@ def _parser() -> argparse.ArgumentParser:
     cognitive_probe_next.add_argument(
         "--output",
     )
+    cognitive_probe_next.add_argument(
+        "--config",
+        help="Path to a JSON or simple YAML config",
+    )
+    _add_language_option(cognitive_probe_next)
 
     cognitive_gold_context = cognitive_probe_subparsers.add_parser(
         "gold-context",
@@ -930,6 +935,11 @@ def _parser() -> argparse.ArgumentParser:
     cognitive_gold_context.add_argument(
         "--output",
     )
+    cognitive_gold_context.add_argument(
+        "--config",
+        help="Path to a JSON or simple YAML config",
+    )
+    _add_language_option(cognitive_gold_context)
 
     cognitive_import = cognitive_subparsers.add_parser(
         "import",
@@ -1003,6 +1013,11 @@ def _parser() -> argparse.ArgumentParser:
     cognitive_replay_compare.add_argument(
         "--output",
     )
+    cognitive_replay_compare.add_argument(
+        "--config",
+        help="Path to a JSON or simple YAML config",
+    )
+    _add_language_option(cognitive_replay_compare)
 
     rag = subparsers.add_parser("rag", help="Diagnose RAG answer quality with deterministic layered evidence")
     rag_subparsers = rag.add_subparsers(dest="rag_command", required=True)
@@ -1591,7 +1606,13 @@ def _language_supported(args) -> bool:
     if args.command == "optimize":
         return getattr(args, "optimize_command", None) in ("plan", "endpoint", "rag")
     if args.command == "cognitive":
-        return getattr(args, "cognitive_command", None) == "diagnose"
+        if getattr(args, "cognitive_command", None) == "diagnose":
+            return True
+        if getattr(args, "cognitive_command", None) == "probe":
+            return getattr(args, "cognitive_probe_command", None) in ("next", "gold-context")
+        if getattr(args, "cognitive_command", None) == "replay":
+            return getattr(args, "cognitive_replay_command", None) == "compare"
+        return False
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     if args.command == "dify":
@@ -1629,7 +1650,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose/probe next/gold-context/replay compare, and explain); "
             "other commands may remain English"
         )
 
@@ -2001,9 +2022,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         sort_keys=True,
                     )
                 else:
+                    language = (
+                        getattr(
+                            args,
+                            "language",
+                            None,
+                        )
+                        or _load(
+                            getattr(
+                                args,
+                                "config",
+                                None,
+                            )
+                        ).language
+                    )
+
                     rendered = (
                         render_probe_plan(
-                            plan
+                            plan,
+                            language,
                         )
                     )
 
@@ -2117,9 +2154,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         ensure_ascii=False,
                     )
                 else:
+                    language = (
+                        getattr(
+                            args,
+                            "language",
+                            None,
+                        )
+                        or _load(
+                            getattr(
+                                args,
+                                "config",
+                                None,
+                            )
+                        ).language
+                    )
+
                     rendered = (
                         render_cognitive_gold_context(
-                            result
+                            result,
+                            language,
                         )
                     )
 
@@ -2197,9 +2250,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         ensure_ascii=False,
                     )
                 else:
+                    language = (
+                        getattr(
+                            args,
+                            "language",
+                            None,
+                        )
+                        or _load(
+                            getattr(
+                                args,
+                                "config",
+                                None,
+                            )
+                        ).language
+                    )
+
                     rendered = (
                         render_cognitive_gold_context(
-                            result
+                            result,
+                            language,
                         )
                     )
 
@@ -2249,9 +2318,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                         sort_keys=True,
                     )
                 else:
+                    language = (
+                        getattr(
+                            args,
+                            "language",
+                            None,
+                        )
+                        or _load(
+                            getattr(
+                                args,
+                                "config",
+                                None,
+                            )
+                        ).language
+                    )
+
                     rendered = (
                         render_replay_comparison(
-                            result
+                            result,
+                            language,
                         )
                     )
 
