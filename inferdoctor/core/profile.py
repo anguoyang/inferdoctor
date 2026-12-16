@@ -10,6 +10,7 @@ from inferdoctor.core.config import Config
 from inferdoctor.core.health import recommend_fixes
 from inferdoctor.core.models import CheckResult
 from inferdoctor.i18n import t
+from inferdoctor.reporters.common import localized_summary
 
 SENSITIVE_KEY_PARTS = (
     "token",
@@ -199,7 +200,9 @@ def _format_value(value: Any) -> str:
 
 def render_profile_markdown(results: Iterable[CheckResult], config: Config) -> str:
     language = config.language
-    profile = build_profile(results, config)
+    result_list = list(results)
+    profile = build_profile(result_list, config)
+    results_by_name = {result.name: result for result in result_list}
     lines = [
         t("profile_title", language),
         "",
@@ -275,11 +278,17 @@ def render_profile_markdown(results: Iterable[CheckResult], config: Config) -> s
         ]
     )
     for item in profile["checker_summary"]:
+        source = results_by_name.get(item["name"])
+        summary = (
+            redact_value(localized_summary(source, language))
+            if source is not None
+            else item["summary"]
+        )
         lines.append(
             "| {0} | **{1}** | {2} |".format(
                 item["name"],
                 t("console_status_" + item["status"], language),
-                item["summary"],
+                summary,
             )
         )
 

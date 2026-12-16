@@ -8,6 +8,12 @@ from inferdoctor.core.config import Config
 from inferdoctor.core.health import calculate_health, recommend_fixes
 from inferdoctor.core.models import CheckResult
 from inferdoctor.i18n import t
+from inferdoctor.reporters.common import (
+    localized_details,
+    localized_suggestions,
+    localized_summary,
+    localized_text,
+)
 
 
 DISPLAY_NAMES = {
@@ -57,12 +63,12 @@ def render_console(
                 language,
                 status=t("console_status_" + result.status.value, language),
                 name=result.name,
-                summary=result.summary,
+                summary=localized_summary(result, language),
             )
         )
-        for detail in result.details:
+        for detail in localized_details(result, language):
             lines.append(t("console_detail", language, detail=detail))
-        for suggestion in result.suggestions:
+        for suggestion in localized_suggestions(result, language):
             lines.append(t("console_suggestion", language, suggestion=suggestion))
         if verbose:
             raw_data = json.dumps(result.raw_data, indent=2, sort_keys=True)
@@ -100,7 +106,11 @@ def render_dashboard(
                     else DISPLAY_NAMES.get(result.name, result.name.title())
                 ),
                 status=t("console_status_" + result.status.value, language),
-                summary=shorten(result.summary, width=50, placeholder="..."),
+                summary=shorten(
+                    localized_summary(result, language),
+                    width=50,
+                    placeholder="...",
+                ),
             )
         )
 
@@ -111,7 +121,7 @@ def render_dashboard(
     for index, fix in enumerate(fixes, start=1):
         lines.extend(
             [
-                t("dashboard_fix", language, index=index, component=fix.component, issue=fix.issue),
+                t("dashboard_fix", language, index=index, component=fix.component, issue=localized_text(fix.issue, fix.issue_msg, language)),
                 t("dashboard_likely_cause", language, cause=fix.likely_cause),
                 t("dashboard_impact", language, impact=fix.impact),
                 t("dashboard_try", language, command=fix.next_command),

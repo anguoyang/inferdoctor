@@ -4,7 +4,7 @@ from typing import Iterable, List
 
 from inferdoctor.core.checker import Checker
 from inferdoctor.core.config import Config
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 
 
 def run_checks(checkers: Iterable[Checker], config: Config) -> List[CheckResult]:
@@ -23,6 +23,10 @@ def run_checks(checkers: Iterable[Checker], config: Config) -> List[CheckResult]
                         "Run with the latest InferDoctor version and report this error."
                     ],
                     raw_data={"exception_type": type(exc).__name__},
+                    summary_msg=MessageText("check_runner_unexpected_failure"),
+                    suggestion_msgs=[
+                        MessageText("check_runner_update_and_report")
+                    ],
                 )
             )
     return results

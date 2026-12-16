@@ -45,10 +45,13 @@ def test_console_status_localization_preserves_shared_report_data(language, labe
 
 
 @pytest.mark.parametrize(
-    "locale, expected",
-    [("en_US.UTF-8", "System      PASS"), ("ja_JP.UTF-8", "システム        成功")],
+    "locale, expected, summary",
+    [
+        ("en_US.UTF-8", "System      PASS", "System information collected"),
+        ("ja_JP.UTF-8", "システム        成功", "システム情報を収集しました"),
+    ],
 )
-def test_check_cli_localizes_from_locale(monkeypatch, capsys, locale, expected):
+def test_check_cli_localizes_from_locale(monkeypatch, capsys, locale, expected, summary):
     for variable in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
         monkeypatch.delenv(variable, raising=False)
     monkeypatch.setenv("LANG", locale)
@@ -56,7 +59,7 @@ def test_check_cli_localizes_from_locale(monkeypatch, capsys, locale, expected):
     assert main(["check", "system"]) == 0
     output = capsys.readouterr().out
     assert expected in output
-    assert "System information collected" in output
+    assert summary in output
 
 
 def test_check_explicit_english_overrides_japanese_locale(monkeypatch, capsys):
