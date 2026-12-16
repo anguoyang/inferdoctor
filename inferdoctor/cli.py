@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -685,6 +685,8 @@ def _parser() -> argparse.ArgumentParser:
     dify_validate.add_argument("path", help="Dify kit directory or dify_app.yaml path")
     dify_validate.add_argument("--format", choices=("console", "json", "markdown"), default="console")
     dify_validate.add_argument("--output", help="Write output to this file")
+    dify_validate.add_argument("--config", help="Path to a JSON or simple YAML config")
+    _add_language_option(dify_validate)
 
     dify_smoke = dify_subparsers.add_parser("smoke", help="Run an offline or tiny live Dify app smoke test")
     dify_smoke.add_argument("--kit", help="Dify kit directory for offline dry-run validation")
@@ -1574,7 +1576,7 @@ def _language_supported(args) -> bool:
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     if args.command == "dify":
-        if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke"):
+        if getattr(args, "dify_command", None) in ("selfhost", "evidence", "check", "smoke", "validate"):
             return True
         if getattr(args, "dify_command", None) == "connectivity":
             return getattr(args, "dify_connectivity_command", None) == "check"
@@ -1604,7 +1606,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/selfhost/connectivity/evidence, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/selfhost/connectivity/evidence, and explain); "
             "other commands may remain English"
         )
 
@@ -2346,7 +2348,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     return 0
             if args.dify_command == "validate":
                 result = validate_dify_kit(args.path)
-                _emit_output(render_dify_validation(result, args.format), args.output)
+                language = getattr(args, "language", None) or _load(getattr(args, "config", None)).language
+                _emit_output(render_dify_validation(result, args.format, language), args.output)
                 return 1 if result.get("status") == "FAIL" else 0
             if args.dify_command == "smoke":
                 config = load_dify_config(base_url=args.base_url, app_key_env=args.app_key_env, timeout=args.timeout, allow_non_local=args.allow_non_local, allow_public=args.allow_public)

@@ -499,7 +499,6 @@ def test_dify_smoke_cli_uses_config_language(tmp_path, capsys):
     "argv",
     [
         ["--language", "zh", "dify", "perf"],
-        ["--language", "zh", "dify", "validate", "some-kit"],
         ["--language", "zh", "dify", "template", "list"],
         ["--language", "zh", "dify", "optimize"],
         ["--language", "zh", "dify", "knowledge", "check"],

@@ -1587,18 +1587,23 @@ def _top_fixes(checks: Sequence[Dict[str, Any]]) -> List[str]:
     return warnings[:5] or ["No release-blocking kit issues found by offline validation."]
 
 
-def render_dify_validation(result: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_validation(result: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (title, field labels, section
+    # headings) is localized. The result dict is a versioned
+    # machine-readable contract, so the JSON rendering and every
+    # data-layer string inside it (check items, details, top fixes)
+    # stay language-neutral in every language.
     if output_format == "json":
         return _json(result)
     if output_format == "markdown":
-        lines = ["# Dify Kit Validation", "", "- Status: `{0}`".format(result["status"]), "- Readiness: `{0}/100`".format(result["readiness_score"]), "", "## Checks"]
+        lines = ["# {0}".format(t("dify_validation_title", language)), "", "- {0}: `{1}`".format(t("dify_validation_status", language), result["status"]), "- {0}: `{1}/100`".format(t("dify_validation_readiness", language), result["readiness_score"]), "", "## {0}".format(t("dify_validation_checks_heading", language))]
         lines.extend("- `{0}` {1}: {2}".format(check["status"], check["item"], check["detail"]) for check in result["checks"])
         return "\n".join(lines)
-    lines = ["Dify Kit Validation", "=" * 57, "Status: {0}".format(result["status"]), "Readiness: {0} / 100".format(result["readiness_score"]), "Validation level: {0}".format(result["validation_level"]), "", "Checks:"]
+    lines = [t("dify_validation_title", language), "=" * 57, "{0}: {1}".format(t("dify_validation_status", language), result["status"]), "{0}: {1} / 100".format(t("dify_validation_readiness", language), result["readiness_score"]), "{0}: {1}".format(t("dify_validation_level", language), result["validation_level"]), "", t("dify_validation_checks", language)]
     lines.extend("- {0:<5} {1}: {2}".format(check["status"], check["item"], check["detail"]) for check in result["checks"])
-    lines.extend(["", "Top fixes:"])
+    lines.extend(["", t("dify_validation_top_fixes", language)])
     lines.extend("- {0}".format(item) for item in result["top_fixes"])
-    lines.extend(["", "Note: Offline validation does not prove live import into Dify."])
+    lines.extend(["", t("dify_validation_note", language)])
     return "\n".join(lines)
 
 
