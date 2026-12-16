@@ -7,7 +7,7 @@ import subprocess
 import sys
 from typing import List
 
-from inferdoctor.i18n import t
+from inferdoctor.i18n import t, t_or_fallback
 
 
 @dataclass(frozen=True)
@@ -16,6 +16,14 @@ class TemplateValidationItem:
     status: str
     summary: str
     fix: str = ""
+    # Data-layer i18n: summary/fix above always hold the original English
+    # text; the *_key/*_args pairs let renderers resolve the same message
+    # in the requested language via t_or_fallback. Items without a key
+    # (e.g. text derived from scanned file content) render verbatim.
+    summary_key: str = ""
+    summary_args: tuple = ()
+    fix_key: str = ""
+    fix_args: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -45,6 +53,12 @@ class TemplateSmokeItem:
     summary: str
     output: str = ""
     fix: str = ""
+    # Same data-layer i18n contract as TemplateValidationItem; `output`
+    # is passthrough command output and is never localized.
+    summary_key: str = ""
+    summary_args: tuple = ()
+    fix_key: str = ""
+    fix_args: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -145,13 +159,13 @@ def validate_template_project(path: str) -> TemplateValidationReport:
         return TemplateValidationReport(
             path=root,
             template_type="missing",
-            items=[TemplateValidationItem("project directory", "FAIL", "Directory does not exist.", "Create a template project first.")],
+            items=[TemplateValidationItem("project directory", "FAIL", "Directory does not exist.", "Create a template project first.", summary_key="template_validation_data_dir_missing", fix_key="template_validation_data_dir_missing_fix")],
         )
     if not root.is_dir():
         return TemplateValidationReport(
             path=root,
             template_type="invalid",
-            items=[TemplateValidationItem("project directory", "FAIL", "Path is not a directory.", "Pass the generated template directory.")],
+            items=[TemplateValidationItem("project directory", "FAIL", "Path is not a directory.", "Pass the generated template directory.", summary_key="template_validation_data_not_directory", fix_key="template_validation_data_not_directory_fix")],
         )
 
     template_type = _detect_template_type(root)
@@ -164,42 +178,46 @@ def validate_template_project(path: str) -> TemplateValidationReport:
                 "PASS" if exists else "FAIL",
                 "Found {0}.".format(relative) if exists else "Missing {0}.".format(relative),
                 "Regenerate the template or add {0}.".format(relative),
+                summary_key="template_validation_data_found_file" if exists else "template_validation_data_missing_file",
+                summary_args=(("relative", relative),),
+                fix_key="template_validation_data_regen_or_add_fix",
+                fix_args=(("relative", relative),),
             )
         )
 
     if _contains_endpoint_config(root):
-        items.append(TemplateValidationItem("endpoint config", "PASS", "Local endpoint configuration is present."))
+        items.append(TemplateValidationItem("endpoint config", "PASS", "Local endpoint configuration is present.", summary_key="template_validation_data_endpoint_present"))
     else:
-        items.append(TemplateValidationItem("endpoint config", "FAIL", "No local endpoint configuration found.", "Add LOCAL_AI_BASE_URL to .env or endpoint: to config.yaml."))
+        items.append(TemplateValidationItem("endpoint config", "FAIL", "No local endpoint configuration found.", "Add LOCAL_AI_BASE_URL to .env or endpoint: to config.yaml.", summary_key="template_validation_data_endpoint_missing", fix_key="template_validation_data_endpoint_fix"))
 
     if template_type in {"customer-service", "restaurant-ordering"}:
         has_app = (root / "app.py").exists()
-        items.append(TemplateValidationItem("app.py", "PASS" if has_app else "FAIL", "Found CLI app." if has_app else "Missing app.py.", "Regenerate the template or restore app.py."))
+        items.append(TemplateValidationItem("app.py", "PASS" if has_app else "FAIL", "Found CLI app." if has_app else "Missing app.py.", "Regenerate the template or restore app.py.", summary_key="template_validation_data_found_cli_app" if has_app else "template_validation_data_missing_app_py", fix_key="template_validation_data_restore_app_fix"))
         has_prompt = (root / "prompts" / "system_prompt.md").exists()
-        items.append(TemplateValidationItem("system prompt", "PASS" if has_prompt else "WARN", "Found system prompt." if has_prompt else "No system prompt file found.", "Add prompts/system_prompt.md for clearer assistant behavior."))
+        items.append(TemplateValidationItem("system prompt", "PASS" if has_prompt else "WARN", "Found system prompt." if has_prompt else "No system prompt file found.", "Add prompts/system_prompt.md for clearer assistant behavior.", summary_key="template_validation_data_found_system_prompt" if has_prompt else "template_validation_data_missing_system_prompt", fix_key="template_validation_data_system_prompt_fix"))
     elif template_type == "local-doc-qa":
         for relative in ("ingest.py", "query.py", "docs/sample.md"):
             exists = (root / relative).exists()
-            items.append(TemplateValidationItem(relative, "PASS" if exists else "FAIL", "Found {0}.".format(relative) if exists else "Missing {0}.".format(relative), "Regenerate the local-doc-qa template."))
+            items.append(TemplateValidationItem(relative, "PASS" if exists else "FAIL", "Found {0}.".format(relative) if exists else "Missing {0}.".format(relative), "Regenerate the local-doc-qa template.", summary_key="template_validation_data_found_file" if exists else "template_validation_data_missing_file", summary_args=(("relative", relative),), fix_key="template_validation_data_regen_local_doc_qa_fix"))
     else:
-        items.append(TemplateValidationItem("template type", "WARN", "Template type was not recognized.", "Use a project generated by inferdoctor template create."))
+        items.append(TemplateValidationItem("template type", "WARN", "Template type was not recognized.", "Use a project generated by inferdoctor template create.", summary_key="template_validation_data_type_unrecognized", fix_key="template_validation_data_type_unrecognized_fix"))
         has_entrypoint = _has_entrypoint(root)
-        items.append(TemplateValidationItem("app entrypoint", "PASS" if has_entrypoint else "FAIL", "Found an app/query entrypoint." if has_entrypoint else "No app.py, query.py, or ingest.py found.", "Add an app entrypoint or regenerate a supported template."))
+        items.append(TemplateValidationItem("app entrypoint", "PASS" if has_entrypoint else "FAIL", "Found an app/query entrypoint." if has_entrypoint else "No app.py, query.py, or ingest.py found.", "Add an app entrypoint or regenerate a supported template.", summary_key="template_validation_data_entrypoint_found" if has_entrypoint else "template_validation_data_entrypoint_missing", fix_key="template_validation_data_entrypoint_fix"))
         has_sample_data = _has_sample_data(root)
-        items.append(TemplateValidationItem("sample data", "PASS" if has_sample_data else "WARN", "Found sample data." if has_sample_data else "No sample data files found.", "Add sample data under data/ or docs/ so users can test the app."))
+        items.append(TemplateValidationItem("sample data", "PASS" if has_sample_data else "WARN", "Found sample data." if has_sample_data else "No sample data files found.", "Add sample data under data/ or docs/ so users can test the app.", summary_key="template_validation_data_sample_data_found" if has_sample_data else "template_validation_data_sample_data_missing", fix_key="template_validation_data_sample_data_fix"))
 
     if template_type == "customer-service":
         exists = (root / "data" / "faq.md").exists()
-        items.append(TemplateValidationItem("sample data", "PASS" if exists else "FAIL", "Found data/faq.md." if exists else "Missing data/faq.md.", "Add FAQ content under data/faq.md."))
+        items.append(TemplateValidationItem("sample data", "PASS" if exists else "FAIL", "Found data/faq.md." if exists else "Missing data/faq.md.", "Add FAQ content under data/faq.md.", summary_key="template_validation_data_found_file" if exists else "template_validation_data_missing_file", summary_args=(("relative", "data/faq.md"),), fix_key="template_validation_data_faq_fix"))
     if template_type == "restaurant-ordering":
         exists = (root / "data" / "menu.yaml").exists() and (root / "data" / "policies.md").exists()
-        items.append(TemplateValidationItem("sample data", "PASS" if exists else "FAIL", "Found menu and policy data." if exists else "Missing menu or policy data.", "Add data/menu.yaml and data/policies.md."))
+        items.append(TemplateValidationItem("sample data", "PASS" if exists else "FAIL", "Found menu and policy data." if exists else "Missing menu or policy data.", "Add data/menu.yaml and data/policies.md.", summary_key="template_validation_data_menu_data_found" if exists else "template_validation_data_menu_data_missing", fix_key="template_validation_data_menu_data_fix"))
 
     secret_hits = _secret_hits(root)
     if secret_hits:
-        items.append(TemplateValidationItem("secret scan", "WARN", "Suspicious secret-like text found in: {0}".format(", ".join(secret_hits[:5])), "Remove real keys/tokens before sharing or committing."))
+        items.append(TemplateValidationItem("secret scan", "WARN", "Suspicious secret-like text found in: {0}".format(", ".join(secret_hits[:5])), "Remove real keys/tokens before sharing or committing.", summary_key="template_validation_data_secrets_found", summary_args=(("files", ", ".join(secret_hits[:5])),), fix_key="template_validation_data_secrets_fix"))
     else:
-        items.append(TemplateValidationItem("secret scan", "PASS", "No obvious secrets found in text files."))
+        items.append(TemplateValidationItem("secret scan", "PASS", "No obvious secrets found in text files.", summary_key="template_validation_data_secrets_none"))
 
     return TemplateValidationReport(path=root, template_type=template_type, items=items)
 
@@ -233,13 +251,13 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
         return TemplateSmokeReport(
             path=root,
             template_type="missing",
-            items=[TemplateSmokeItem("project directory", "FAIL", [], "Directory does not exist.", fix="Create a template project first.")],
+            items=[TemplateSmokeItem("project directory", "FAIL", [], "Directory does not exist.", fix="Create a template project first.", summary_key="template_validation_data_dir_missing", fix_key="template_validation_data_dir_missing_fix")],
         )
     if not root.is_dir():
         return TemplateSmokeReport(
             path=root,
             template_type="invalid",
-            items=[TemplateSmokeItem("project directory", "FAIL", [], "Path is not a directory.", fix="Pass the generated template directory.")],
+            items=[TemplateSmokeItem("project directory", "FAIL", [], "Path is not a directory.", fix="Pass the generated template directory.", summary_key="template_validation_data_not_directory", fix_key="template_validation_data_not_directory_fix")],
         )
     template_type = _detect_template_type(root)
     commands = _smoke_commands(template_type)
@@ -247,7 +265,7 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
         return TemplateSmokeReport(
             path=root,
             template_type=template_type,
-            items=[TemplateSmokeItem("template type", "FAIL", [], "Template type is not supported for smoke tests.", fix="Use customer-service, restaurant-ordering, or local-doc-qa.")],
+            items=[TemplateSmokeItem("template type", "FAIL", [], "Template type is not supported for smoke tests.", fix="Use customer-service, restaurant-ordering, or local-doc-qa.", summary_key="template_validation_data_smoke_unsupported_type", fix_key="template_validation_data_smoke_unsupported_type_fix")],
         )
 
     items: list[TemplateSmokeItem] = []
@@ -261,6 +279,10 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
                     command=command,
                     summary="Missing {0}.".format(command[1]),
                     fix="Regenerate the template or restore {0}.".format(command[1]),
+                    summary_key="template_validation_data_missing_file",
+                    summary_args=(("relative", command[1]),),
+                    fix_key="template_validation_data_smoke_restore_fix",
+                    fix_args=(("file", command[1]),),
                 )
             )
             continue
@@ -281,6 +303,9 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
                     command=command,
                     summary="Command timed out after {0:g}s.".format(timeout),
                     fix="Check for blocking input or long-running endpoint calls.",
+                    summary_key="template_validation_data_smoke_timeout",
+                    summary_args=(("timeout", timeout),),
+                    fix_key="template_validation_data_smoke_timeout_fix",
                 )
             )
             continue
@@ -293,6 +318,7 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
                     command=command,
                     summary="Command completed without contacting an endpoint.",
                     output=output[:600],
+                    summary_key="template_validation_data_smoke_completed",
                 )
             )
         else:
@@ -304,9 +330,20 @@ def smoke_test_template_project(path: str, timeout: float = 5.0) -> TemplateSmok
                     summary="Command exited with code {0}.".format(completed.returncode),
                     output=output[:600],
                     fix="Run the command manually from the template directory and inspect the error.",
+                    summary_key="template_validation_data_smoke_exit_code",
+                    summary_args=(("code", completed.returncode),),
+                    fix_key="template_validation_data_smoke_exit_fix",
                 )
             )
     return TemplateSmokeReport(path=root, template_type=template_type, items=items)
+
+
+def _summary_text(item, language: str) -> str:
+    return t_or_fallback(item.summary_key, language, item.summary, **dict(item.summary_args))
+
+
+def _fix_text(item, language: str) -> str:
+    return t_or_fallback(item.fix_key, language, item.fix, **dict(item.fix_args))
 
 
 def render_template_smoke_test(report: TemplateSmokeReport, language: str = "auto") -> str:
@@ -322,13 +359,13 @@ def render_template_smoke_test(report: TemplateSmokeReport, language: str = "aut
     ]
     for item in report.items:
         command = _command_display(item.command) if item.command else "n/a"
-        lines.append("  {0:<16} {1:<4} {2}".format(item.name, item.status, item.summary))
+        lines.append("  {0:<16} {1:<4} {2}".format(item.name, item.status, _summary_text(item, language)))
         lines.append(t("template_smoke_command", language, command=command))
     fixes = [item for item in report.items if item.status in {"WARN", "FAIL"} and item.fix]
     lines.extend(["", t("template_validation_top_fixes", language)])
     if fixes:
         for index, item in enumerate(fixes[:3], start=1):
-            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=item.fix))
+            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=_fix_text(item, language)))
     else:
         lines.append(t("template_smoke_no_fixes", language))
     lines.extend([
@@ -355,12 +392,12 @@ def render_template_validation(report: TemplateValidationReport, language: str =
         t("template_validation_checks", language),
     ]
     for item in report.items:
-        lines.append("  {0:<18} {1:<4} {2}".format(item.name, item.status, item.summary))
+        lines.append("  {0:<18} {1:<4} {2}".format(item.name, item.status, _summary_text(item, language)))
     fixes = [item for item in report.items if item.status in {"WARN", "FAIL"} and item.fix]
     lines.extend(["", t("template_validation_top_fixes", language)])
     if fixes:
         for index, item in enumerate(fixes[:3], start=1):
-            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=item.fix))
+            lines.append(t("template_validation_fix_line", language, index=index, name=item.name, fix=_fix_text(item, language)))
     else:
         lines.append(t("template_validation_no_fixes", language))
     if report.template_type in {"customer-service", "restaurant-ordering"}:
