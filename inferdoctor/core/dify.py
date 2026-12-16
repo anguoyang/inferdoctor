@@ -1842,22 +1842,28 @@ def optimize_dify(*, report_path: Optional[str] = None, kit_path: Optional[str] 
     return {"schema_version": DIFY_OPTIMIZE_SCHEMA_VERSION, "timestamp": utc_now(), "profile": profile, "observations": observations, "recommendations": recommendations[:6], "limitations": ["No exact performance gain is promised.", "Static DSL analysis does not measure runtime latency.", "Model answer quality is not measured."]}
 
 
-def render_dify_optimize(plan: Dict[str, Any], output_format: str = "console") -> str:
+def render_dify_optimize(plan: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
+    # Only the console/Markdown frame (title, section headings, the
+    # Verify label) is localized. The plan dict is a versioned
+    # machine-readable contract, so the JSON rendering and every
+    # data-layer string inside it (observation text, recommendation
+    # priorities, actions and verify commands, limitations) stay
+    # language-neutral in every language.
     if output_format == "json":
         return _json(plan)
     if output_format == "markdown":
-        lines = ["# Dify Optimization Guidance", "", "## Recommendations"]
+        lines = ["# {0}".format(t("dify_optimize_title", language)), "", "## {0}".format(t("dify_optimize_recommendations_heading", language))]
         lines.extend("- **{0}** ({1}): {2}".format(item["priority"], item["evidence"], item["action"]) for item in plan["recommendations"])
         return "\n".join(lines)
-    lines = ["Dify Optimization Guidance", "=" * 57]
+    lines = [t("dify_optimize_title", language), "=" * 57]
     if plan.get("observations"):
-        lines.extend(["", "Observations:"])
+        lines.extend(["", t("dify_optimize_observations", language)])
         lines.extend("- {0}: {1}".format(item["evidence"], item["text"]) for item in plan["observations"])
-    lines.extend(["", "Recommendations:"])
+    lines.extend(["", t("dify_optimize_recommendations", language)])
     for item in plan["recommendations"]:
         lines.append("- {0} [{1}]: {2}".format(item["priority"], item["evidence"], item["action"]))
-        lines.append("  Verify: {0}".format(item["verify"]))
-    lines.extend(["", "Limitations:"])
+        lines.append("  {0}: {1}".format(t("dify_optimize_verify", language), item["verify"]))
+    lines.extend(["", t("dify_optimize_limitations", language)])
     lines.extend("- {0}".format(item) for item in plan["limitations"])
     return "\n".join(lines)
 

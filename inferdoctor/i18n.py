@@ -719,6 +719,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dify_knowledge_no": "no",
         "dify_knowledge_errors": "Errors:",
         "dify_knowledge_notes": "Notes:",
+        "dify_optimize_title": "Dify Optimization Guidance",
+        "dify_optimize_observations": "Observations:",
+        "dify_optimize_recommendations": "Recommendations:",
+        "dify_optimize_recommendations_heading": "Recommendations",
+        "dify_optimize_verify": "Verify",
+        "dify_optimize_limitations": "Limitations:",
     },
     "zh": {
         "dashboard_title": "InferDoctor - 本地 AI 堆栈健康检查",
@@ -1433,6 +1439,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dify_knowledge_no": "否",
         "dify_knowledge_errors": "错误：",
         "dify_knowledge_notes": "说明：",
+        "dify_optimize_title": "Dify 优化指导",
+        "dify_optimize_observations": "观察结果：",
+        "dify_optimize_recommendations": "建议：",
+        "dify_optimize_recommendations_heading": "建议",
+        "dify_optimize_verify": "验证",
+        "dify_optimize_limitations": "限制说明：",
     },
     "ja": {
         "dashboard_title": "InferDoctor - ローカルAIスタックヘルスチェック",
@@ -2147,6 +2159,12 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "dify_knowledge_no": "いいえ",
         "dify_knowledge_errors": "エラー:",
         "dify_knowledge_notes": "注記:",
+        "dify_optimize_title": "Dify 最適化ガイダンス",
+        "dify_optimize_observations": "観察結果:",
+        "dify_optimize_recommendations": "推奨事項:",
+        "dify_optimize_recommendations_heading": "推奨事項",
+        "dify_optimize_verify": "検証",
+        "dify_optimize_limitations": "制限事項:",
     },
 }
 
