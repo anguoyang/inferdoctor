@@ -226,7 +226,7 @@ def _add_language_option(parser: argparse.ArgumentParser) -> None:
         default=argparse.SUPPRESS,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -263,7 +263,7 @@ def _parser() -> argparse.ArgumentParser:
         default=None,
         help=(
             "Output language for commands with localized output (check, report, profile, "
-            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain). "
+            "scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain). "
             "Other commands may remain English; auto follows the system locale."
         ),
     )
@@ -834,6 +834,11 @@ def _parser() -> argparse.ArgumentParser:
     cognitive_diagnose.add_argument(
         "--output",
     )
+    cognitive_diagnose.add_argument(
+        "--config",
+        help="Path to a JSON or simple YAML config",
+    )
+    _add_language_option(cognitive_diagnose)
 
     cognitive_probe = cognitive_subparsers.add_parser(
         "probe",
@@ -1585,6 +1590,8 @@ def _language_supported(args) -> bool:
         return getattr(args, "rag_command", None) == "gate"
     if args.command == "optimize":
         return getattr(args, "optimize_command", None) in ("plan", "endpoint", "rag")
+    if args.command == "cognitive":
+        return getattr(args, "cognitive_command", None) == "diagnose"
     if args.command == "stack":
         return getattr(args, "stack_command", None) in ("plan", "bootstrap")
     if args.command == "dify":
@@ -1622,7 +1629,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if getattr(args, "language", None) is not None and not _language_supported(args):
         parser.error(
             "--language applies only to commands with localized output (check, report, "
-            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, and explain); "
+            "profile, scenario, perf, provider list/show/check/compare, model fit, quickstart, init, rag gate, capacity, recommend, optimize plan/endpoint/rag, stack plan/bootstrap, template validate/smoke-test, experience profile, dify check/smoke/validate/perf/knowledge/optimize/template/selfhost/connectivity/evidence, cognitive diagnose, and explain); "
             "other commands may remain English"
         )
 
@@ -1928,9 +1935,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     )
                 )
 
+                language = (
+                    getattr(
+                        args,
+                        "language",
+                        None,
+                    )
+                    or _load(
+                        getattr(
+                            args,
+                            "config",
+                            None,
+                        )
+                    ).language
+                )
+
                 rendered = (
                     render_cognitive_analysis(
-                        result
+                        result,
+                        language,
                     )
                 )
 

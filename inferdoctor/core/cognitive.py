@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Sequence
 
+from inferdoctor.i18n import t
+
 
 COGNITIVE_TRACE_SCHEMA_VERSION = (
     "inferdoctor.cognitive.trace.v1"
@@ -237,9 +239,22 @@ def analyze_cognitive_trace(
 
 def render_cognitive_analysis(
     analysis: Dict[str, Any],
+    language: str = "en",
 ) -> str:
+    # i18n isolation: only the authored frame (title, section heading,
+    # first-broken sentence, note, and the two markers) is localized. The
+    # "execution_status:" / "semantic_status:" labels and the per-layer
+    # "execution=" / "semantic=" labels are the result dict's key names
+    # rendered verbatim, so they stay literal in every language, and all
+    # values (layer names, statuses) are data-layer text. The default is
+    # pinned to "en" because this renderer is shared with the dify trace
+    # capture output, which is not wired for --language; callers with
+    # localized output (cognitive diagnose) pass the language explicitly.
     lines = [
-        "Cognitive Path Analysis",
+        t(
+            "cognitive_analysis_title",
+            language,
+        ),
         "=======================",
         "execution_status: {0}".format(
             analysis.get(
@@ -252,7 +267,10 @@ def render_cognitive_analysis(
             )
         ),
         "",
-        "Layers:",
+        t(
+            "cognitive_analysis_layers",
+            language,
+        ),
     ]
 
     first_execution_failure = (
@@ -294,7 +312,10 @@ def render_cognitive_analysis(
             == first_execution_failure
         ):
             markers.append(
-                "FIRST EXECUTION FAILURE"
+                t(
+                    "cognitive_analysis_marker_first_execution_failure",
+                    language,
+                )
             )
 
         if (
@@ -304,7 +325,10 @@ def render_cognitive_analysis(
             == "FIRST_BROKEN"
         ):
             markers.append(
-                "FIRST SEMANTIC BROKEN"
+                t(
+                    "cognitive_analysis_marker_first_semantic_broken",
+                    language,
+                )
             )
 
         marker = (
@@ -329,14 +353,20 @@ def render_cognitive_analysis(
 
     lines.extend([
         "",
-        "Semantic first broken layer: {0}".format(
-            first_broken
-            or "not established"
+        t(
+            "cognitive_analysis_first_broken_layer",
+            language,
+            layer=(
+                first_broken
+                or t(
+                    "cognitive_analysis_not_established",
+                    language,
+                )
+            ),
         ),
-        (
-            "Note: a node that executed "
-            "successfully may still have made "
-            "the wrong semantic decision."
+        t(
+            "cognitive_analysis_note",
+            language,
         ),
     ])
 
