@@ -72,9 +72,14 @@ def test_template_validation_localization_and_data_preservation(
     assert checks_label in rendered
     assert no_fixes_line in rendered
     assert layouts_line in rendered
-    # Item names and summaries are data-layer content and stay verbatim.
+    # Item names stay verbatim; summaries are data-layer text and are now
+    # resolved in the requested language at render time (issue #5 slice 9).
     assert "secret scan" in rendered
-    assert "No obvious secrets found in text files." in rendered
+    assert "No obvious secrets found in text files." not in rendered
+    assert {
+        "zh": "文本文件中未发现明显的密钥。",
+        "ja": "テキストファイルに明らかな秘密情報は見つかりませんでした。",
+    }[language] in rendered
     # Status values stay language-neutral, commands stay literal.
     assert "PASS" in rendered
     assert "python app.py --dry-run" in rendered
@@ -150,8 +155,13 @@ def test_template_smoke_localization_and_data_preservation(
     assert command_prefix in rendered
     assert next_steps_label in rendered
     assert readonly_fragment in rendered
-    # Item summaries are data-layer content and stay verbatim.
-    assert "Command completed without contacting an endpoint." in rendered
+    # Item summaries are data-layer text and are now resolved in the
+    # requested language at render time (issue #5 slice 9).
+    assert "Command completed without contacting an endpoint." not in rendered
+    assert {
+        "zh": "命令已完成，未联系任何端点。",
+        "ja": "コマンドが完了しました。エンドポイントへの接続は行われていません。",
+    }[language] in rendered
     assert "PASS" in rendered
 
 

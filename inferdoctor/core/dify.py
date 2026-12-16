@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence
 
 from inferdoctor import __version__
 from inferdoctor.core.endpoint_safety import classify_endpoint, redact_endpoint
-from inferdoctor.i18n import t
+from inferdoctor.i18n import resolve_language, t, t_or_fallback
 
 DIFY_KIT_SCHEMA_VERSION = "inferdoctor.dify.kit.v1"
 DIFY_SMOKE_SCHEMA_VERSION = "inferdoctor.dify.smoke.v1"
@@ -1476,12 +1476,21 @@ def _extract_node_ids(dsl: str) -> List[str]:
     return re.findall(r"^\s*id:\s*([A-Za-z0-9_.-]+)\s*$", dsl, flags=re.MULTILINE)
 
 
-def _structural_checks(dsl: str) -> tuple[List[Dict[str, Any]], List[str]]:
+def _structural_checks(dsl: str) -> tuple[List[Dict[str, Any]], List[tuple[str, str]]]:
     checks: List[Dict[str, Any]] = []
-    warnings: List[str] = []
+    warnings: List[tuple[str, str]] = []
 
-    def add(status: str, item: str, detail: str) -> None:
-        checks.append({"status": status, "item": item, "detail": detail})
+    def add(status: str, item: str, detail: str, key: str = "", args: Optional[Dict[str, Any]] = None) -> None:
+        # `detail` always holds the original English text; `detail_key` /
+        # `detail_args` are the stable message key + interpolation args the
+        # renderers resolve per language (see t_or_fallback). Checks whose
+        # detail is passthrough content get no key and render verbatim.
+        check: Dict[str, Any] = {"status": status, "item": item, "detail": detail}
+        if key:
+            check["detail_key"] = key
+            if args:
+                check["detail_args"] = args
+        checks.append(check)
 
     required_patterns = [
         ("top-level app", r"^app:\s*$"),
@@ -1515,17 +1524,20 @@ def _structural_checks(dsl: str) -> tuple[List[Dict[str, Any]], List[str]]:
         ("answer expression", r"answer:\s*'?\{\{#[-A-Za-z0-9_.]+\.text#\}\}'?"),
     ]
     for item, pattern in required_patterns:
-        add("PASS" if _has(pattern, dsl) else "FAIL", item, "current Dify structural field")
+        add("PASS" if _has(pattern, dsl) else "FAIL", item, "current Dify structural field", key="dify_validation_data_structural_field")
     for node_type in ("start", "knowledge-retrieval", "llm", "answer"):
-        add("PASS" if _has(r"^\s{{8}}type:\s*{0}\s*$".format(re.escape(node_type)), dsl) else "FAIL", "node:{0}".format(node_type), "node.data type should be present")
+        add("PASS" if _has(r"^\s{{8}}type:\s*{0}\s*$".format(re.escape(node_type)), dsl) else "FAIL", "node:{0}".format(node_type), "node.data type should be present", key="dify_validation_data_node_type_present")
     node_ids = _extract_node_ids(dsl)
-    add("PASS" if node_ids and len(node_ids) == len(set(node_ids)) else "FAIL", "node ids", "node ids should be unique")
+    add("PASS" if node_ids and len(node_ids) == len(set(node_ids)) else "FAIL", "node ids", "node ids should be unique", key="dify_validation_data_node_ids_unique")
     unresolved_edges = [item for item in re.findall(r"^\s{6}(?:source|target):\s*([A-Za-z0-9_.-]+)\s*$", dsl, flags=re.MULTILINE) if item not in node_ids]
-    add("PASS" if not unresolved_edges else "FAIL", "edge references", "all edges reference known nodes" if not unresolved_edges else "unknown nodes: {0}".format(", ".join(sorted(set(unresolved_edges)))))
+    if not unresolved_edges:
+        add("PASS", "edge references", "all edges reference known nodes", key="dify_validation_data_edges_resolved")
+    else:
+        add("FAIL", "edge references", "unknown nodes: {0}".format(", ".join(sorted(set(unresolved_edges)))), key="dify_validation_data_edges_unknown", args={"nodes": ", ".join(sorted(set(unresolved_edges)))})
     if _has(r"dataset_ids:\s*\[\]\s*$", dsl):
-        warnings.append("Knowledge dataset is unresolved; select a Dify knowledge base after import.")
+        warnings.append(("Knowledge dataset is unresolved; select a Dify knowledge base after import.", "dify_validation_data_dataset_unresolved"))
     if _has(r"provider:\s*''\s*$", dsl) or _has(r"name:\s*''\s*$", dsl):
-        warnings.append("LLM provider/model is unresolved; configure it in Dify after import.")
+        warnings.append(("LLM provider/model is unresolved; configure it in Dify after import.", "dify_validation_data_provider_unresolved"))
     return checks, warnings
 
 
@@ -1533,35 +1545,40 @@ def validate_dify_kit(path: str | Path) -> Dict[str, Any]:
     target = Path(path).expanduser()
     checks: List[Dict[str, Any]] = []
 
-    def add(status: str, item: str, detail: str) -> None:
-        checks.append({"status": status, "item": item, "detail": detail})
+    def add(status: str, item: str, detail: str, key: str = "", args: Optional[Dict[str, Any]] = None) -> None:
+        check: Dict[str, Any] = {"status": status, "item": item, "detail": detail}
+        if key:
+            check["detail_key"] = key
+            if args:
+                check["detail_args"] = args
+        checks.append(check)
 
     if not target.exists():
-        add("FAIL", "path", "Path does not exist")
+        add("FAIL", "path", "Path does not exist", key="dify_validation_data_path_missing")
         return _validation_result(target, checks, validation_level="yaml_parsed")
 
     root, dsl_path, scan_target, is_kit = _validation_scope(target)
     if is_kit:
         for name in ("manifest.yaml", "dify_app.yaml", "README.md", ".env.example", "smoke_cases.yaml"):
             candidate = root / name
-            add("PASS" if candidate.exists() and candidate.resolve().is_relative_to(root.resolve()) else "FAIL", "file:{0}".format(name), "required kit file")
+            add("PASS" if candidate.exists() and candidate.resolve().is_relative_to(root.resolve()) else "FAIL", "file:{0}".format(name), "required kit file", key="dify_validation_data_required_kit_file")
         manifest = _read_text(root / "manifest.yaml") if (root / "manifest.yaml").exists() else ""
         if manifest:
-            add("PASS" if DIFY_KIT_SCHEMA_VERSION in manifest else "FAIL", "manifest schema", "expected {0}".format(DIFY_KIT_SCHEMA_VERSION))
+            add("PASS" if DIFY_KIT_SCHEMA_VERSION in manifest else "FAIL", "manifest schema", "expected {0}".format(DIFY_KIT_SCHEMA_VERSION), key="dify_validation_data_expected_schema_version", args={"version": DIFY_KIT_SCHEMA_VERSION})
             if ".." in manifest:
-                add("FAIL", "manifest paths", "manifest must not reference parent-directory paths")
+                add("FAIL", "manifest paths", "manifest must not reference parent-directory paths", key="dify_validation_data_manifest_parent_paths")
     else:
-        add("WARN", "kit-structure", "Validating a standalone DSL file only; sibling files are not inspected")
+        add("WARN", "kit-structure", "Validating a standalone DSL file only; sibling files are not inspected", key="dify_validation_data_standalone_dsl")
 
     if not dsl_path.exists():
-        add("FAIL", "DSL", "dify_app.yaml was not found")
+        add("FAIL", "DSL", "dify_app.yaml was not found", key="dify_validation_data_dsl_not_found")
         return _validation_result(root, checks, validation_level="package_structure_validated")
 
     dsl = _read_text(dsl_path)
     structural, unresolved = _structural_checks(dsl)
     checks.extend(structural)
-    for warning in unresolved:
-        add("WARN", "unresolved configuration", warning)
+    for warning, warning_key in unresolved:
+        add("WARN", "unresolved configuration", warning, key=warning_key)
     for finding in _scan_for_secrets(root, scan_target):
         add("FAIL", "secret scan", finding)
 
@@ -1598,22 +1615,58 @@ def _top_fixes(checks: Sequence[Dict[str, Any]]) -> List[str]:
     return warnings[:5] or ["No release-blocking kit issues found by offline validation."]
 
 
+def _localized_detail(check: Dict[str, Any], language: str) -> str:
+    # The detail stored in the result dict is always the original English
+    # text; checks generated from authored messages carry a stable
+    # detail_key/detail_args pair that resolves here, at render time.
+    # Checks without a key (passthrough findings, older result dicts)
+    # render their stored detail verbatim in every language.
+    return t_or_fallback(check.get("detail_key", ""), language, check["detail"], **(check.get("detail_args") or {}))
+
+
+def _localized_top_fixes(result: Dict[str, Any], language: str) -> List[str]:
+    # top_fixes in the result dict are derived English strings and stay
+    # as-is for JSON and for English rendering. For other languages the
+    # same derivation is replayed from the checks with localized details,
+    # but only when the dict carries message keys (i.e. it was produced
+    # by the current generator); keyless dicts render verbatim.
+    checks = result["checks"]
+    if resolve_language(language) == "en" or not any("detail_key" in check for check in checks):
+        return result["top_fixes"]
+    fixes = [
+        t("dify_validation_data_fix_line", language, item=check["item"], detail=_localized_detail(check, language))
+        for check in checks
+        if check["status"] == "FAIL"
+    ]
+    if fixes:
+        return fixes[:5]
+    reviews = [
+        t("dify_validation_data_review_line", language, item=check["item"], detail=_localized_detail(check, language))
+        for check in checks
+        if check["status"] == "WARN"
+    ]
+    return reviews[:5] or [t("dify_validation_data_no_blocking_issues", language)]
+
+
 def render_dify_validation(result: Dict[str, Any], output_format: str = "console", language: str = "auto") -> str:
-    # Only the console/Markdown frame (title, field labels, section
-    # headings) is localized. The result dict is a versioned
-    # machine-readable contract, so the JSON rendering and every
-    # data-layer string inside it (check items, details, top fixes)
-    # stay language-neutral in every language.
+    # The console/Markdown frame (title, field labels, section headings)
+    # is localized, and so are the check details and top fixes — resolved
+    # at render time from the stable detail_key/detail_args pairs stored
+    # next to the English text. The result dict is a versioned
+    # machine-readable contract, so the JSON rendering and every string
+    # stored inside the dict (check items, English details, top fixes)
+    # stay language-neutral in every language; no localized text is ever
+    # written back into the dict or the serialized JSON.
     if output_format == "json":
         return _json(result)
     if output_format == "markdown":
         lines = ["# {0}".format(t("dify_validation_title", language)), "", "- {0}: `{1}`".format(t("dify_validation_status", language), result["status"]), "- {0}: `{1}/100`".format(t("dify_validation_readiness", language), result["readiness_score"]), "", "## {0}".format(t("dify_validation_checks_heading", language))]
-        lines.extend("- `{0}` {1}: {2}".format(check["status"], check["item"], check["detail"]) for check in result["checks"])
+        lines.extend("- `{0}` {1}: {2}".format(check["status"], check["item"], _localized_detail(check, language)) for check in result["checks"])
         return "\n".join(lines)
     lines = [t("dify_validation_title", language), "=" * 57, "{0}: {1}".format(t("dify_validation_status", language), result["status"]), "{0}: {1} / 100".format(t("dify_validation_readiness", language), result["readiness_score"]), "{0}: {1}".format(t("dify_validation_level", language), result["validation_level"]), "", t("dify_validation_checks", language)]
-    lines.extend("- {0:<5} {1}: {2}".format(check["status"], check["item"], check["detail"]) for check in result["checks"])
+    lines.extend("- {0:<5} {1}: {2}".format(check["status"], check["item"], _localized_detail(check, language)) for check in result["checks"])
     lines.extend(["", t("dify_validation_top_fixes", language)])
-    lines.extend("- {0}".format(item) for item in result["top_fixes"])
+    lines.extend("- {0}".format(item) for item in _localized_top_fixes(result, language))
     lines.extend(["", t("dify_validation_note", language)])
     return "\n".join(lines)
 
