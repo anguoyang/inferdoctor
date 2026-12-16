@@ -58,7 +58,7 @@ def test_experience_profile_english_output_is_byte_identical(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "language, title, name_line, matters_label, commands_label, note",
+    "language, title, name_line, matters_label, commands_label, note, data_title, data_caveat",
     [
         (
             "en",
@@ -67,6 +67,8 @@ def test_experience_profile_english_output_is_byte_identical(monkeypatch):
             "What matters most:",
             "Relevant InferDoctor commands:",
             "These ranges are heuristics, not universal SLA guarantees.",
+            "Customer Service Assistant",
+            "Do not send real customer data in smoke tests.",
         ),
         (
             "zh",
@@ -75,6 +77,8 @@ def test_experience_profile_english_output_is_byte_identical(monkeypatch):
             "最关键的因素：",
             "相关的 InferDoctor 命令：",
             "这些范围是经验值，并非通用的 SLA 保证。",
+            "客户服务助手",
+            "不要在冒烟测试中发送真实客户数据。",
         ),
         (
             "ja",
@@ -83,11 +87,13 @@ def test_experience_profile_english_output_is_byte_identical(monkeypatch):
             "最も重要なこと:",
             "関連する InferDoctor コマンド:",
             "これらの範囲はヒューリスティクスであり、普遍的な SLA 保証ではありません。",
+            "カスタマーサービスアシスタント",
+            "スモークテストで実際の顧客データを送信しないでください。",
         ),
     ],
 )
 def test_experience_profile_localization_and_data_preservation(
-    language, title, name_line, matters_label, commands_label, note
+    language, title, name_line, matters_label, commands_label, note, data_title, data_caveat
 ):
     profile = get_profile("customer-service")
     original = copy.deepcopy(profile)
@@ -99,11 +105,15 @@ def test_experience_profile_localization_and_data_preservation(
     assert matters_label in rendered
     assert commands_label in rendered
     assert rendered.endswith(note)
-    # Profile data (title, guidance items, commands) stays verbatim.
-    assert "Customer Service Assistant" in rendered
+    # Profile data text (title, guidance items, caveats) is localized from
+    # the stored keys; ids and command strings stay literal.
+    assert data_title in rendered
     assert "- TTFT" in rendered
     assert "- inferdoctor perf compare" in rendered
-    assert "- Do not send real customer data in smoke tests." in rendered
+    assert "- {0}".format(data_caveat) in rendered
+    if language != "en":
+        assert "Customer Service Assistant" not in rendered
+        assert "- Do not send real customer data in smoke tests." not in rendered
     assert profile == original
 
 
@@ -131,8 +141,9 @@ def test_experience_profile_cli_accepts_language_flag(capsys):
     assert exit_code == 0
     assert "InferDoctor 体验画像" in output
     assert "名称：rag" in output
-    # Profile data stays verbatim.
-    assert "RAG Application" in output
+    # Profile data text is localized; command strings stay literal.
+    assert "RAG 应用" in output
+    assert "inferdoctor optimize rag" in output
 
 
 def test_experience_profile_cli_accepts_global_language_flag(capsys):

@@ -4,7 +4,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from inferdoctor.core.experience import get_profile, profile_summary
+from inferdoctor.core.experience import get_profile, profile_summary, resolved_profile
 
 from inferdoctor.core.perf_baseline import load_report_or_baseline
 from inferdoctor.core.perf_compare import compare_performance_files
@@ -150,6 +150,10 @@ def build_optimization_plan(
 
     selected_profile = get_profile(profile)
     if selected_profile:
+        # PROFILES store i18n keys; the plan dict (and its JSON rendering)
+        # stays language-neutral, so the fields are resolved to English
+        # here at generation time, exactly as before.
+        selected_profile = resolved_profile(selected_profile)
         observations.append(profile_summary(selected_profile))
         _append_unique(
             actions,

@@ -525,18 +525,23 @@ def render_optimization_report(report: OptimizationReport, language: str = "en")
     # explicitly. Only the frame is localized here; advisor-generated text
     # carries whatever language the report was generated with (both
     # advise_endpoint and advise_rag accept a language).
+    # Deferred import: experience imports OptimizationReport from this
+    # module, so the render-time localizer cannot be imported at module
+    # level.
+    from inferdoctor.core.experience import localize_profile_text
+
     title = report.title
     if title == "Endpoint UX Optimization Advice":
         title = t("optimize_endpoint_title", language)
     if title == "RAG UX Optimization Advice":
         title = t("optimize_rag_title", language)
     lines = [title, "=" * 57, t("optimize_report_situation", language)]
-    lines.extend("- {0}".format(item) for item in report.situation)
+    lines.extend("- {0}".format(localize_profile_text(item, language)) for item in report.situation)
     lines.extend(["", t("optimize_report_bottlenecks", language)])
     lines.extend("- {0}".format(item) for item in report.bottlenecks)
     lines.extend(["", t("optimize_report_quick_wins", language)])
     for index, item in enumerate(report.quick_wins, start=1):
-        parts = item.splitlines()
+        parts = localize_profile_text(item, language).splitlines()
         if not parts:
             continue
         lines.append("{0}. {1}".format(index, parts[0]))
@@ -544,5 +549,5 @@ def render_optimization_report(report: OptimizationReport, language: str = "en")
     lines.extend(["", t("optimize_report_next_commands", language)])
     lines.extend("- {0}".format(item) for item in report.next_commands)
     lines.extend(["", t("optimize_report_caveats", language)])
-    lines.extend("- {0}".format(item) for item in report.caveats)
+    lines.extend("- {0}".format(localize_profile_text(item, language)) for item in report.caveats)
     return "\n".join(lines)
