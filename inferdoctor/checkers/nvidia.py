@@ -7,7 +7,7 @@ from typing import Dict, List
 from inferdoctor.core.checker import Checker
 from inferdoctor.core.commands import run_command
 from inferdoctor.core.config import Config
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 
 
 class NvidiaChecker(Checker):
@@ -27,6 +27,12 @@ class NvidiaChecker(Checker):
                     "Skip this check on CPU-only or non-NVIDIA systems.",
                 ],
                 raw_data={"nvidia_smi_path": None},
+                summary_msg=MessageText("check_nvidia_smi_not_found"),
+                detail_msgs=[MessageText("check_nvidia_no_cli")],
+                suggestion_msgs=[
+                    MessageText("check_nvidia_install_driver"),
+                    MessageText("check_nvidia_skip_cpu"),
+                ],
             )
 
         command = [
@@ -43,6 +49,8 @@ class NvidiaChecker(Checker):
                 summary="nvidia-smi timed out",
                 suggestions=["Check whether the NVIDIA driver is responsive."],
                 raw_data={"nvidia_smi_path": executable},
+                summary_msg=MessageText("check_nvidia_smi_timeout"),
+                suggestion_msgs=[MessageText("check_nvidia_driver_responsive")],
             )
         except OSError as exc:
             return CheckResult(
@@ -52,6 +60,8 @@ class NvidiaChecker(Checker):
                 details=[str(exc)],
                 suggestions=["Repair the NVIDIA driver installation."],
                 raw_data={"nvidia_smi_path": executable},
+                summary_msg=MessageText("check_nvidia_smi_exec_failed"),
+                suggestion_msgs=[MessageText("check_nvidia_repair_driver")],
             )
 
         if completed.returncode != 0:
@@ -68,6 +78,11 @@ class NvidiaChecker(Checker):
                     "nvidia_smi_path": executable,
                     "returncode": completed.returncode,
                 },
+                summary_msg=MessageText("check_nvidia_smi_error"),
+                detail_msgs=[
+                    None if error else MessageText("check_nvidia_smi_nonzero")
+                ],
+                suggestion_msgs=[MessageText("check_nvidia_kernel_driver")],
             )
 
         gpus: List[Dict[str, object]] = []
@@ -95,6 +110,13 @@ class NvidiaChecker(Checker):
                 details=[completed.stdout.strip() or "The command returned no output."],
                 suggestions=["Run nvidia-smi directly and inspect its output."],
                 raw_data={"nvidia_smi_path": executable},
+                summary_msg=MessageText("check_nvidia_no_gpu_data"),
+                detail_msgs=[
+                    None
+                    if completed.stdout.strip()
+                    else MessageText("check_detail_no_output")
+                ],
+                suggestion_msgs=[MessageText("check_nvidia_run_directly")],
             )
 
         details = [
@@ -107,10 +129,27 @@ class NvidiaChecker(Checker):
             )
             for gpu in gpus
         ]
+        detail_msgs = [
+            MessageText(
+                "check_detail_gpu_line",
+                {
+                    "name": gpu["name"],
+                    "memory": gpu["memory_total_mib"]
+                    if gpu["memory_total_mib"] is not None
+                    else "unknown",
+                    "driver": gpu["driver_version"],
+                },
+            )
+            for gpu in gpus
+        ]
         return CheckResult(
             name=self.name,
             status=Status.PASS,
             summary="{0} NVIDIA GPU(s) detected".format(len(gpus)),
             details=details,
             raw_data={"nvidia_smi_path": executable, "gpus": gpus},
+            summary_msg=MessageText(
+                "check_nvidia_gpus_detected", {"count": len(gpus)}
+            ),
+            detail_msgs=detail_msgs,
         )

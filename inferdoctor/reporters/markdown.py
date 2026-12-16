@@ -5,7 +5,12 @@ from typing import Iterable, List
 
 from inferdoctor.core.models import CheckResult
 from inferdoctor.i18n import t
-from inferdoctor.reporters.common import report_document
+from inferdoctor.reporters.common import (
+    localized_details,
+    localized_suggestions,
+    localized_summary,
+    report_document,
+)
 
 
 def render_markdown(
@@ -22,7 +27,7 @@ def render_markdown(
         "| --- | --- | --- |",
     ]
     for result in result_list:
-        summary = result.summary.replace("|", "\\|")
+        summary = localized_summary(result, language).replace("|", "\\|")
         lines.append(
             "| {0} | **{1}** | {2} |".format(
                 result.name,
@@ -32,13 +37,21 @@ def render_markdown(
         )
 
     for result in result_list:
-        lines.extend(["", "## {0}".format(result.name), "", result.summary])
+        lines.extend(
+            ["", "## {0}".format(result.name), "", localized_summary(result, language)]
+        )
         if result.details:
             lines.extend(["", t("markdown_details", language), ""])
-            lines.extend("- {0}".format(item) for item in result.details)
+            lines.extend(
+                "- {0}".format(item)
+                for item in localized_details(result, language)
+            )
         if result.suggestions:
             lines.extend(["", t("markdown_suggestions", language), ""])
-            lines.extend("- {0}".format(item) for item in result.suggestions)
+            lines.extend(
+                "- {0}".format(item)
+                for item in localized_suggestions(result, language)
+            )
         if verbose:
             lines.extend(
                 [

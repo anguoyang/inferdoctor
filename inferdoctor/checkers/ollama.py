@@ -11,7 +11,7 @@ from inferdoctor.core.http import (
     join_url,
     response_raw_data,
 )
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 
 
 class OllamaChecker(Checker):
@@ -45,6 +45,15 @@ class OllamaChecker(Checker):
                     "url": url,
                     "reachable": False,
                 },
+                summary_msg=MessageText(
+                    "check_ollama_installed_not_reachable"
+                    if executable
+                    else "check_ollama_not_found_not_reachable"
+                ),
+                suggestion_msgs=[
+                    MessageText("check_ollama_start_or_update"),
+                    MessageText("check_ollama_no_action"),
+                ],
             )
 
         raw_data = response_raw_data(response)
@@ -64,6 +73,11 @@ class OllamaChecker(Checker):
                     "Verify the Ollama endpoint and inspect the Ollama service logs."
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText(
+                    "check_ollama_responded_http", {"status": response.status}
+                ),
+                detail_msgs=[MessageText("check_detail_probe_url", {"url": url})],
+                suggestion_msgs=[MessageText("check_ollama_verify_endpoint")],
             )
 
         models = None
@@ -74,8 +88,12 @@ class OllamaChecker(Checker):
                 raw_data["model_count"] = models
 
         details = ["{0} returned HTTP 200.".format(url)]
+        detail_msgs = [MessageText("check_detail_returned_200", {"url": url})]
         if models is not None:
             details.append("{0} model(s) available.".format(models))
+            detail_msgs.append(
+                MessageText("check_detail_models_available", {"count": models})
+            )
         if executable is None:
             return CheckResult(
                 name=self.name,
@@ -86,6 +104,9 @@ class OllamaChecker(Checker):
                     "Add the Ollama CLI to PATH if local command access is expected."
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText("check_ollama_cli_missing"),
+                detail_msgs=detail_msgs,
+                suggestion_msgs=[MessageText("check_ollama_add_cli_path")],
             )
 
         return CheckResult(
@@ -94,4 +115,6 @@ class OllamaChecker(Checker):
             summary="Ollama CLI and API are available",
             details=details,
             raw_data=raw_data,
+            summary_msg=MessageText("check_ollama_ready"),
+            detail_msgs=detail_msgs,
         )

@@ -6,7 +6,7 @@ import subprocess
 from inferdoctor.core.checker import Checker
 from inferdoctor.core.commands import run_command
 from inferdoctor.core.config import Config
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 
 
 class DockerChecker(Checker):
@@ -26,6 +26,12 @@ class DockerChecker(Checker):
                     "Install Docker only if your local stack depends on containers.",
                 ],
                 raw_data={"docker_path": None, "daemon_reachable": False},
+                summary_msg=MessageText("check_docker_cli_not_found"),
+                detail_msgs=[MessageText("check_docker_not_on_path")],
+                suggestion_msgs=[
+                    MessageText("check_docker_no_action_containers"),
+                    MessageText("check_docker_install_if_needed"),
+                ],
             )
 
         try:
@@ -37,6 +43,8 @@ class DockerChecker(Checker):
                 summary="Docker daemon check timed out",
                 suggestions=["Run docker info directly and check whether the daemon is responsive."],
                 raw_data={"docker_path": executable, "daemon_reachable": False},
+                summary_msg=MessageText("check_docker_timeout"),
+                suggestion_msgs=[MessageText("check_docker_run_info")],
             )
         except OSError as exc:
             return CheckResult(
@@ -46,6 +54,8 @@ class DockerChecker(Checker):
                 details=[str(exc)],
                 suggestions=["Check the Docker CLI installation."],
                 raw_data={"docker_path": executable, "daemon_reachable": False},
+                summary_msg=MessageText("check_docker_exec_failed"),
+                suggestion_msgs=[MessageText("check_docker_check_install")],
             )
 
         version = completed.stdout.strip()
@@ -65,6 +75,14 @@ class DockerChecker(Checker):
                     "daemon_reachable": False,
                     "returncode": completed.returncode,
                 },
+                summary_msg=MessageText("check_docker_daemon_unreachable"),
+                detail_msgs=[
+                    None if detail else MessageText("check_docker_info_nonzero")
+                ],
+                suggestion_msgs=[
+                    MessageText("check_docker_start_daemon"),
+                    MessageText("check_docker_no_containers_started"),
+                ],
             )
 
         return CheckResult(
@@ -77,4 +95,10 @@ class DockerChecker(Checker):
                 "daemon_reachable": True,
                 "server_version": version or None,
             },
+            summary_msg=MessageText("check_docker_ready"),
+            detail_msgs=[
+                MessageText(
+                    "check_detail_docker_version", {"version": version or "unknown"}
+                )
+            ],
         )

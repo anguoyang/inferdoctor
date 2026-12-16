@@ -10,7 +10,7 @@ from inferdoctor.core.http import (
     get_url,
     response_raw_data,
 )
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 from inferdoctor.core.openai_compatible import models_url as _models_url
 
 
@@ -34,6 +34,7 @@ class OpenAICompatibleChecker(Checker):
             "models_url": models_url,
             "reachable": False,
         }
+        service = {"service": self.service_label}
 
         try:
             response = get_url(models_url, timeout=config.timeout)
@@ -52,6 +53,17 @@ class OpenAICompatibleChecker(Checker):
                     ),
                 ],
                 raw_data=raw_base,
+                summary_msg=MessageText("check_endpoint_not_reachable", service),
+                suggestion_msgs=[
+                    MessageText(
+                        "check_openai_start_or_verify",
+                        {
+                            "service": self.service_label,
+                            "endpoint_name": self.endpoint_name,
+                        },
+                    ),
+                    None,
+                ],
             )
 
         raw_data = response_raw_data(response)
@@ -71,6 +83,17 @@ class OpenAICompatibleChecker(Checker):
                     "Verify that /v1/models is allowed by the server or reverse proxy.",
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText("check_openai_auth_required", service),
+                detail_msgs=[
+                    MessageText(
+                        "check_detail_returned_http",
+                        {"url": models_url, "status": response.status},
+                    )
+                ],
+                suggestion_msgs=[
+                    MessageText("check_openai_auth_suggestion"),
+                    MessageText("check_openai_models_allowed"),
+                ],
             )
 
         if response.status == 404:
@@ -90,6 +113,15 @@ class OpenAICompatibleChecker(Checker):
                     ),
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText("check_openai_models_404", service),
+                detail_msgs=[
+                    MessageText("check_detail_probe_url", {"url": models_url})
+                ],
+                suggestion_msgs=[
+                    MessageText("check_openai_models_not_found"),
+                    MessageText("check_openai_base_url_hint"),
+                    None,
+                ],
             )
 
         if not 200 <= response.status < 300:
@@ -105,6 +137,17 @@ class OpenAICompatibleChecker(Checker):
                     "Verify the base URL with --endpoint.",
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText(
+                    "check_openai_returned_http",
+                    {"service": self.service_label, "status": response.status},
+                ),
+                detail_msgs=[
+                    MessageText("check_detail_probe_url", {"url": models_url})
+                ],
+                suggestion_msgs=[
+                    MessageText("check_openai_inspect_logs"),
+                    MessageText("check_openai_verify_base_url"),
+                ],
             )
 
         if response.json_data is None:
@@ -117,6 +160,13 @@ class OpenAICompatibleChecker(Checker):
                     "Check that this is the OpenAI-compatible API, not a web UI route."
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText("check_openai_invalid_json", service),
+                detail_msgs=[
+                    MessageText(
+                        "check_detail_returned_200_not_json", {"url": models_url}
+                    )
+                ],
+                suggestion_msgs=[MessageText("check_openai_not_web_ui")],
             )
 
         if not isinstance(response.json_data, dict) or not isinstance(
@@ -133,6 +183,9 @@ class OpenAICompatibleChecker(Checker):
                     "Verify the endpoint exposes the OpenAI-compatible /v1/models route."
                 ],
                 raw_data=raw_data,
+                summary_msg=MessageText("check_openai_not_compatible", service),
+                detail_msgs=[MessageText("check_detail_expected_data_list")],
+                suggestion_msgs=[MessageText("check_openai_verify_models_route")],
             )
 
         model_count = len(response.json_data["data"])
@@ -149,4 +202,11 @@ class OpenAICompatibleChecker(Checker):
                 )
             ],
             raw_data=raw_data,
+            summary_msg=MessageText("check_openai_ready", service),
+            detail_msgs=[
+                MessageText(
+                    "check_detail_models_count",
+                    {"url": models_url, "count": model_count},
+                )
+            ],
         )

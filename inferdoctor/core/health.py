@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional
 
 from inferdoctor.core.config import Config
-from inferdoctor.core.models import CheckResult, Status
+from inferdoctor.core.models import CheckResult, MessageText, Status
 
 
 STATUS_SCORES = {
@@ -30,6 +30,10 @@ class RecommendedFix:
     next_command: str
     config_hint: Optional[str] = None
     impact: Optional[str] = None
+    # Message code for ``issue`` when it is a checker summary, so renderers
+    # can localize the carried-through checker text; health-authored fields
+    # (likely_cause, impact, config_hint) stay English.
+    issue_msg: Optional[MessageText] = None
 
 
 def calculate_health(results: Iterable[CheckResult]) -> HealthSummary:
@@ -113,6 +117,7 @@ def _endpoint_fix(result: CheckResult, config: Config) -> RecommendedFix:
         next_command=next_command,
         config_hint="endpoints.{0}: {1}".format(result.name, suggested_endpoint),
         impact=_status_impact(result.status, label),
+        issue_msg=result.summary_msg,
     )
 
 
@@ -125,6 +130,7 @@ def _fix_for(
         return RecommendedFix(
             component="NVIDIA",
             issue=result.summary,
+            issue_msg=result.summary_msg,
             likely_cause=(
                 "The NVIDIA driver is absent, unhealthy, or nvidia-smi is not "
                 "on PATH."
@@ -145,6 +151,7 @@ def _fix_for(
         return RecommendedFix(
             component="CUDA",
             issue=result.summary,
+            issue_msg=result.summary_msg,
             likely_cause=cause,
             next_command="nvcc --version",
             config_hint=(
@@ -157,6 +164,7 @@ def _fix_for(
         return RecommendedFix(
             component="Docker",
             issue=result.summary,
+            issue_msg=result.summary_msg,
             likely_cause=(
                 "The Docker CLI is missing, the daemon is stopped, or the current "
                 "user cannot reach the Docker daemon."
@@ -168,6 +176,7 @@ def _fix_for(
     return RecommendedFix(
         component=result.name.title(),
         issue=result.summary,
+        issue_msg=result.summary_msg,
         likely_cause="The diagnostic could not confirm this component is healthy.",
         next_command="inferdoctor check {0} --verbose".format(result.name),
         impact="Review this component if it is part of your local AI stack.",
